@@ -6,6 +6,8 @@ using Application.Feature.Connection.Command;
 using Application.Feature.Connection.Handler;
 using Application.Feature.Game.Command;
 using Application.Feature.Game.Handler;
+using Application.Feature.Payment.Command;
+using Application.Feature.Payment.Handler;
 using Application.Feature.Quest.Command;
 using Application.Feature.Quest.Handler;
 using Contract.DTO.Abstraction;
@@ -62,6 +64,9 @@ namespace Application.Configuration
             services.AddScoped<IHandler<GachaRewardCommand, ItemInstanceDTO>, GachaRewardHandler>();
             services.AddScoped<IHandler<QueryQuestsCommand, PagedResponseDTO<QuestInstanceDTO>>, QueryQuestsHandler>();
             services.AddScoped<IHandler<SubmitQuestResultCommand>, SubmitQuestResultHandler>();
+
+            // PAYMENT FEATURE
+            services.AddScoped<IHandler<CreditCurrencyCommand, bool>, CreditCurrencyHandler>();
 
             return services;
         }

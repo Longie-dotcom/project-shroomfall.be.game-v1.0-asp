@@ -24,6 +24,7 @@ namespace Infrastructure.Configuration
             // REPOSITORY
             services.AddScoped<IEntitySnapshotRepository, EntitySnapshotRepository>();
             services.AddScoped<IRoomSnapshotRepository, RoomSnapshotRepository>();
+            services.AddScoped<ICurrencyCreditLogRepository, CurrencyCreditLogRepository>();
 
             return services;
         }

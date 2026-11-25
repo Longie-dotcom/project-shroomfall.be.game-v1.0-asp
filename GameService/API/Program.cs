@@ -1,9 +1,11 @@
+﻿using API.GrpcService;
 using API.Middleware;
 using Application;
 using Application.Interface.GrpcClient;
 using Infrastructure;
 using Infrastructure.Realtime;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 
@@ -16,6 +18,24 @@ namespace API
             var builder = WebApplication.CreateBuilder(args);
 
             // ─────────────────────────────
+            // KESTREL
+            // ─────────────────────────────
+            builder.WebHost.ConfigureKestrel(options =>
+            {
+                // REST API + SignalR — HTTP/1.1
+                options.ListenAnyIP(8080, listenOptions =>
+                {
+                    listenOptions.Protocols = HttpProtocols.Http1;
+                });
+
+                // gRPC — HTTP/2 (management service calls CurrencyService here)
+                options.ListenAnyIP(8081, listenOptions =>
+                {
+                    listenOptions.Protocols = HttpProtocols.Http2;
+                });
+            });
+
+            // ─────────────────────────────
             // LOGGING
             // ─────────────────────────────
             builder.Services.AddLogging();
@@ -24,6 +44,7 @@ namespace API
             // SERVICES
             // ─────────────────────────────
             builder.Services.AddControllers();
+            builder.Services.AddGrpc();
             builder.Services.AddApplication();
             builder.Services.AddInfrastructure();
 
@@ -134,6 +155,11 @@ namespace API
             // HTTP API
             // ─────────────────────────────
             app.MapControllers();
+
+            // ─────────────────────────────
+            // GRPC
+            // ─────────────────────────────
+            app.MapGrpcService<CurrencyGrpcService>();
 
             // ─────────────────────────────
             // STARTUP
