@@ -28,7 +28,7 @@ namespace API
                     listenOptions.Protocols = HttpProtocols.Http1;
                 });
 
-                // gRPC — HTTP/2 (management service calls CurrencyService here)
+                // gRPC — HTTP/2
                 options.ListenAnyIP(8081, listenOptions =>
                 {
                     listenOptions.Protocols = HttpProtocols.Http2;
