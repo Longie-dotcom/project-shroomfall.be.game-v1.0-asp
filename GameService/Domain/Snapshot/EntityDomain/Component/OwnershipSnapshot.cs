@@ -1,4 +1,5 @@
-﻿using Domain.Abstraction;
+﻿using Contract.Enum.EntityDomain;
+using Domain.Abstraction;
 
 namespace Domain.Snapshot.EntityDomain.Component
 {
@@ -6,5 +7,8 @@ namespace Domain.Snapshot.EntityDomain.Component
     {
         public string UserID { get; set; } = string.Empty;
         public string PersonalRoomID { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public DateTime? BirthDate { get; set; }
+        public Gender Gender { get; set; }
     }
 }

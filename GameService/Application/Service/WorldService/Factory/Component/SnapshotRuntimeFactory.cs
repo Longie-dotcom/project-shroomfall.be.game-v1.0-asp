@@ -200,7 +200,10 @@ namespace Application.Service.WorldService.Factory.Component
         {
             return new OwnershipInstance(
                 snapshot.UserID,
-                snapshot.PersonalRoomID);
+                snapshot.PersonalRoomID,
+                snapshot.Name,
+                snapshot.BirthDate,
+                snapshot.Gender);
         }
 
         private ProjectileInstance CreateProjectile(

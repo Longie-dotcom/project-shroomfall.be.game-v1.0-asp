@@ -126,6 +126,20 @@ namespace API.Controllers
         }
 
         [Authorize]
+        [HttpPut("ownership")]
+        public async Task<IActionResult> UpdateOwnership(
+            [FromBody] UpdatePlayerOwnershipDTO dto)
+        {
+            var (userId, googleId, role) = ClaimReader.GetIdentity(User);
+
+            await dispatcher.Send<UpdateOwnershipCommand>(
+                new UpdateOwnershipCommand(userId, dto)
+            );
+
+            return NoContent();
+        }
+
+        [Authorize]
         [HttpPost("use-item")]
         public async Task<IActionResult> UseItem(
             [FromBody] UseItemDTO dto)
