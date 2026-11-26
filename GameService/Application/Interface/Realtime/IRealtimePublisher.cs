@@ -66,6 +66,13 @@ namespace Application.Interface.Realtime
             EntityAppearanceChangedDTO appearanceChanged);
 
         // ─────────────────────────────
+        // Ownership (changed)
+        // ─────────────────────────────
+        Task SendEntityOwnershipChanged(
+            string roomSpatialId,
+            EntityOwnershipChangedDTO ownershipChanged);
+
+        // ─────────────────────────────
         // Definition Update Notification
         // ─────────────────────────────
         Task SendDefinitionUpdated(

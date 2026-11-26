@@ -142,6 +142,18 @@ namespace Infrastructure.Realtime
         }
 
         // ─────────────────────────────
+        // Ownership Changed
+        // ─────────────────────────────
+        public Task SendEntityOwnershipChanged(
+            string roomId,
+            EntityOwnershipChangedDTO ownershipChanged)
+        {
+            return gameHub.Clients
+                .Group(roomId)
+                .SendAsync(NetworkMethod.OnEntityOwnershipChanged, ownershipChanged);
+        }
+
+        // ─────────────────────────────
         // Definition update (broadcast)
         // ─────────────────────────────
         public Task SendDefinitionUpdated(
