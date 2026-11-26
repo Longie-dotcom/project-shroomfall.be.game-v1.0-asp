@@ -13,10 +13,6 @@ using ResponseCode;
 
 namespace Application.Feature.Payment.Handler
 {
-    /// <summary>
-    /// Adds purchased currency to the character the user is currently playing.
-    /// Returns true when the transaction was already credited by an earlier call.
-    /// </summary>
     public class CreditCurrencyHandler : IHandler<CreditCurrencyCommand, bool>
     {
         #region Attributes
@@ -77,7 +73,6 @@ namespace Application.Feature.Payment.Handler
                     $"Credit for transaction '{command.TransactionID}' failed. Player '{player.ID}' is missing EconomicInstance.");
 
             // Record first: a duplicate insert fails on the unique _id, so two racing calls can't both credit.
-            // shortcut: if the process dies right after this insert, the credit is lost while the log says done; fix by hand from the log/transaction if it ever happens.
             await logRepo.AddAsync(new CurrencyCreditLog
             {
                 ID = logId,

@@ -3,9 +3,6 @@ using MongoDB.Bson.Serialization.Attributes;
 
 namespace Domain.Snapshot.PaymentDomain
 {
-    /// <summary>
-    /// One row per management-service transaction already credited, so repeated gRPC calls never credit twice.
-    /// </summary>
     public class CurrencyCreditLog : ISnapshot
     {
         [BsonId]
