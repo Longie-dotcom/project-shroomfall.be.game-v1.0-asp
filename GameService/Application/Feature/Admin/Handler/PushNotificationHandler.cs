@@ -33,13 +33,13 @@ namespace Application.Feature.Admin.Handler
             PushNotificationCommand command)
         {
             // Validate message
-            var message = command.DTO?.Message?.Trim() ?? string.Empty;
+            var message = command.DTO.Message?.Trim() ?? string.Empty;
             if (message.Length == 0 || message.Length > Constraint.NOTIFICATION_MESSAGE_MAX_LENGTH)
                 throw new BadRequest(
                     ApplicationCode.AdminHandlerCode.PushNotificationMessageInvalid,
                     $"Notification from user {command.UserID} rejected. Message must be 1-{Constraint.NOTIFICATION_MESSAGE_MAX_LENGTH} characters. Length: {message.Length}");
 
-            var objective = command.DTO?.Objective?.Trim() ?? string.Empty;
+            var objective = command.DTO.Objective?.Trim() ?? string.Empty;
             if (objective.Length == 0 || objective.Length > Constraint.NOTIFICATION_OBJECTIVE_MAX_LENGTH)
                 throw new BadRequest(
                     ApplicationCode.AdminHandlerCode.PushNotificationObjectiveInvalid,
@@ -49,6 +49,7 @@ namespace Application.Feature.Admin.Handler
             var notification = new NotificationDTO
             {
                 Id = Guid.NewGuid().ToString(),
+                Type = command.DTO.Type,
                 Objective = objective,
                 Message = message,
                 CreatedAt = DateTime.UtcNow
