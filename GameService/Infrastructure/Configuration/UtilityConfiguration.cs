@@ -22,6 +22,9 @@ namespace Infrastructure.Configuration
             // CHAT QUEUE
             services.AddSingleton<IChatQueue, ChatQueue>();
 
+            // NOTIFICATION QUEUE
+            services.AddSingleton<INotificationQueue, NotificationQueue>();
+
             return services;
         }
         #endregion

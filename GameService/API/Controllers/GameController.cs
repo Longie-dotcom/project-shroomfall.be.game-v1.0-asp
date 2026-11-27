@@ -1,6 +1,7 @@
 ﻿using API.Helper;
 using Application.Feature.Abstraction;
 using Application.Feature.Game.Command;
+using Contract.DTO.Feature.Admin.Command;
 using Contract.DTO.Feature.Connection.Response;
 using Contract.DTO.Feature.Design.Command;
 using Contract.DTO.Feature.Design.Response;
@@ -133,6 +134,19 @@ namespace API.Controllers
 
             var result = await dispatcher.Send<FetchChatsCommand, List<ChatDTO>>(
                 new FetchChatsCommand(userId)
+            );
+
+            return Ok(result);
+        }
+
+        [Authorize]
+        [HttpGet("notifications")]
+        public async Task<ActionResult<List<NotificationDTO>>> GetNotifications()
+        {
+            var (userId, googleId, role) = ClaimReader.GetIdentity(User);
+
+            var result = await dispatcher.Send<FetchNotificationsCommand, List<NotificationDTO>>(
+                new FetchNotificationsCommand(userId)
             );
 
             return Ok(result);

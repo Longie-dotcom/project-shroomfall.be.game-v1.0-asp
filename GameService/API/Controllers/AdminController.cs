@@ -1,6 +1,7 @@
 ﻿using API.Helper;
 using Application.Feature.Abstraction;
 using Application.Feature.Admin.Command;
+using Contract.DTO.Feature.Admin.Command;
 using Contract.DTO.Runtime.WorldDomain;
 using Contract.Enum.IdentityDomain;
 using Microsoft.AspNetCore.Authorization;
@@ -48,6 +49,20 @@ namespace API.Controllers
 
             var result = await dispatcher.Send<FetchRoomInstanceCommand, RoomInstanceDTO>(
                 new FetchRoomInstanceCommand(userId, roomSpatialId)
+            );
+
+            return Ok(result);
+        }
+
+        [Authorize(Roles = nameof(Role.Admin))]
+        [HttpPost("notifications")]
+        public async Task<ActionResult<NotificationDTO>> PushNotification(
+            [FromBody] NotificationDTO dto)
+        {
+            var (userId, googleId, role) = ClaimReader.GetIdentity(User);
+
+            var result = await dispatcher.Send<PushNotificationCommand, NotificationDTO>(
+                new PushNotificationCommand(userId, dto)
             );
 
             return Ok(result);

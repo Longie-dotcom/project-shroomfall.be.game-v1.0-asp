@@ -10,6 +10,7 @@ using Application.Feature.Payment.Command;
 using Application.Feature.Payment.Handler;
 using Application.Feature.Quest.Command;
 using Application.Feature.Quest.Handler;
+using Contract.DTO.Feature.Admin.Command;
 using Contract.DTO.Feature.Game.Command;
 using Contract.DTO.Abstraction;
 using Contract.DTO.Feature.Connection.Response;
@@ -38,6 +39,7 @@ namespace Application.Configuration
             // ADMIN FEATURE
             services.AddScoped<IHandler<FetchRoomInstanceCommand, RoomInstanceDTO>, FetchRoomInstanceHandler>();
             services.AddScoped<IHandler<FetchRoomSpatialsCommand, List<RoomSpatialDTO>>, FetchRoomSpatialsHandler>();
+            services.AddScoped<IHandler<PushNotificationCommand, NotificationDTO>, PushNotificationHandler>();
 
             // CONNECTION FEATURE
             services.AddScoped<IHandler<CreateSessionCommand>, CreateSessionHandler>();
@@ -51,6 +53,7 @@ namespace Application.Configuration
             services.AddScoped<IHandler<BackHomeCommand, SaveGameDTO>, BackHomeHandler>();
             services.AddScoped<IHandler<ChatCommand>, ChatHandler>();
             services.AddScoped<IHandler<FetchChatsCommand, List<ChatDTO>>, FetchChatsHandler>();
+            services.AddScoped<IHandler<FetchNotificationsCommand, List<NotificationDTO>>, FetchNotificationsHandler>();
             services.AddScoped<IHandler<BuyItemCommand>, BuyItemHandler>();
             services.AddScoped<IHandler<CraftItemCommand>, CraftItemHandler>();
             services.AddScoped<IHandler<EnterHubCommand, SaveGameDTO>, EnterHubHandler>();

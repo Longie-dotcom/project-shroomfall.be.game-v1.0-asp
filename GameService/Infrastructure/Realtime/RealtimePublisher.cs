@@ -1,5 +1,6 @@
 ﻿using Application.Interface.Realtime;
 using Contract;
+using Contract.DTO.Feature.Admin.Command;
 using Contract.DTO.Feature.Admin.Response;
 using Contract.DTO.Feature.Connection.Response;
 using Contract.DTO.Feature.Design.Response;
@@ -151,6 +152,17 @@ namespace Infrastructure.Realtime
             return gameHub.Clients
                 .All
                 .SendAsync(NetworkMethod.OnMessageChatted, chat);
+        }
+
+        // ─────────────────────────────
+        // Notification (broadcast)
+        // ─────────────────────────────
+        public Task SendNotificationPushed(
+            NotificationDTO notification)
+        {
+            return gameHub.Clients
+                .All
+                .SendAsync(NetworkMethod.OnNotificationPushed, notification);
         }
 
         // ─────────────────────────────

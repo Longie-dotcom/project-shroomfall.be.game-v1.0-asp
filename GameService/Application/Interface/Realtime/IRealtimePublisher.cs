@@ -1,4 +1,5 @@
 ﻿using Contract.DTO.Feature.Admin.Response;
+using Contract.DTO.Feature.Admin.Command;
 using Contract.DTO.Feature.Connection.Response;
 using Contract.DTO.Feature.Design.Response;
 using Contract.DTO.Feature.Game.Command;
@@ -71,6 +72,12 @@ namespace Application.Interface.Realtime
         // ─────────────────────────────
         Task SendMessageChatted(
             ChatDTO chat);
+
+        // ─────────────────────────────
+        // Notification (broadcast to every player)
+        // ─────────────────────────────
+        Task SendNotificationPushed(
+            NotificationDTO notification);
 
         // ─────────────────────────────
         // Ownership (changed)
