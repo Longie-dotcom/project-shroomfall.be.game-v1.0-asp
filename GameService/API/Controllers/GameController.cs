@@ -126,6 +126,19 @@ namespace API.Controllers
         }
 
         [Authorize]
+        [HttpGet("chats")]
+        public async Task<ActionResult<List<ChatDTO>>> GetChats()
+        {
+            var (userId, googleId, role) = ClaimReader.GetIdentity(User);
+
+            var result = await dispatcher.Send<FetchChatsCommand, List<ChatDTO>>(
+                new FetchChatsCommand(userId)
+            );
+
+            return Ok(result);
+        }
+
+        [Authorize]
         [HttpPut("ownership")]
         public async Task<IActionResult> UpdateOwnership(
             [FromBody] UpdatePlayerOwnershipDTO dto)

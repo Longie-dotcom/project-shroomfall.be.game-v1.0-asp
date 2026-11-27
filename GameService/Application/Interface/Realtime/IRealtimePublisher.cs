@@ -1,6 +1,7 @@
 ﻿using Contract.DTO.Feature.Admin.Response;
 using Contract.DTO.Feature.Connection.Response;
 using Contract.DTO.Feature.Design.Response;
+using Contract.DTO.Feature.Game.Command;
 using Contract.DTO.Feature.Game.Response;
 using Contract.DTO.Runtime.EntityDomain.Component;
 
@@ -64,6 +65,12 @@ namespace Application.Interface.Realtime
         Task SendEntityAppearanceChanged(
             string roomSpatialId,
             EntityAppearanceChangedDTO appearanceChanged);
+
+        // ─────────────────────────────
+        // Chat (broadcast to every player)
+        // ─────────────────────────────
+        Task SendMessageChatted(
+            ChatDTO chat);
 
         // ─────────────────────────────
         // Ownership (changed)

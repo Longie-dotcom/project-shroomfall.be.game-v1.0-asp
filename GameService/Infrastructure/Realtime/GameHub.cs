@@ -59,6 +59,17 @@ namespace Infrastructure.Realtime
                 new MoveCommand(userId, dto)
             );
         }
+
+        [HubMethodName(NetworkMethod.Chat)]
+        public async Task Chat(
+            ChatDTO dto)
+        {
+            var (userId, connectionId) = HubContextValidator.GetValidatedContext(this);
+
+            await dispatcher.Send<ChatCommand>(
+                new ChatCommand(userId, dto)
+            );
+        }
         #endregion
     }
 }

@@ -3,6 +3,7 @@ using Contract;
 using Contract.DTO.Feature.Admin.Response;
 using Contract.DTO.Feature.Connection.Response;
 using Contract.DTO.Feature.Design.Response;
+using Contract.DTO.Feature.Game.Command;
 using Contract.DTO.Feature.Game.Response;
 using Contract.DTO.Runtime.EntityDomain.Component;
 using Microsoft.AspNetCore.SignalR;
@@ -139,6 +140,17 @@ namespace Infrastructure.Realtime
             return gameHub.Clients
                 .Group(roomId)
                 .SendAsync(NetworkMethod.OnEntityAppearanceChanged, appearanceChanged);
+        }
+
+        // ─────────────────────────────
+        // Chat (broadcast)
+        // ─────────────────────────────
+        public Task SendMessageChatted(
+            ChatDTO chat)
+        {
+            return gameHub.Clients
+                .All
+                .SendAsync(NetworkMethod.OnMessageChatted, chat);
         }
 
         // ─────────────────────────────

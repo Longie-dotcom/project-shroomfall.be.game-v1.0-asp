@@ -41,6 +41,7 @@ namespace Infrastructure.Configuration
             services.AddSingleton<IEventHandler, EntityActedHandler>();
             services.AddSingleton<IEventHandler, EntityAppearanceChangedHandler>();
             services.AddSingleton<IEventHandler, EntityOwnershipChangedHandler>();
+            services.AddSingleton<IEventHandler, MessageChattedHandler>();
             services.AddSingleton<IEventHandler, EntityLifecycleHandler>();
             services.AddSingleton<IEventHandler, EntityVitalChangedHandler>();
             services.AddSingleton<IEventHandler, InventoryClearedHandler>();

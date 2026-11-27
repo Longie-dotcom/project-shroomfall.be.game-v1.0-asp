@@ -19,6 +19,9 @@ namespace Infrastructure.Configuration
             // TELEMETRY QUEUE
             services.AddSingleton<ITelemetryQueue, TelemetryQueue>();
 
+            // CHAT QUEUE
+            services.AddSingleton<IChatQueue, ChatQueue>();
+
             return services;
         }
         #endregion

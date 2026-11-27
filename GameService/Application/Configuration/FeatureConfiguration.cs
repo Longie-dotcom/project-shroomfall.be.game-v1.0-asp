@@ -10,6 +10,7 @@ using Application.Feature.Payment.Command;
 using Application.Feature.Payment.Handler;
 using Application.Feature.Quest.Command;
 using Application.Feature.Quest.Handler;
+using Contract.DTO.Feature.Game.Command;
 using Contract.DTO.Abstraction;
 using Contract.DTO.Feature.Connection.Response;
 using Contract.DTO.Feature.Design.Response;
@@ -48,6 +49,8 @@ namespace Application.Configuration
 
             // GAME FEATURE
             services.AddScoped<IHandler<BackHomeCommand, SaveGameDTO>, BackHomeHandler>();
+            services.AddScoped<IHandler<ChatCommand>, ChatHandler>();
+            services.AddScoped<IHandler<FetchChatsCommand, List<ChatDTO>>, FetchChatsHandler>();
             services.AddScoped<IHandler<BuyItemCommand>, BuyItemHandler>();
             services.AddScoped<IHandler<CraftItemCommand>, CraftItemHandler>();
             services.AddScoped<IHandler<EnterHubCommand, SaveGameDTO>, EnterHubHandler>();
