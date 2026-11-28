@@ -32,18 +32,16 @@ namespace Application.Feature.Admin.Handler
         public async Task<NotificationDTO> Handle(
             PushNotificationCommand command)
         {
-            // Validate message
-            var message = command.DTO.Message?.Trim() ?? string.Empty;
-            if (message.Length == 0 || message.Length > Constraint.NOTIFICATION_MESSAGE_MAX_LENGTH)
-                throw new BadRequest(
+            // Validate every locale entry
+            var message = Normalize(command.DTO.Message, Constraint.NOTIFICATION_MESSAGE_MAX_LENGTH)
+                ?? throw new BadRequest(
                     ApplicationCode.AdminHandlerCode.PushNotificationMessageInvalid,
-                    $"Notification from user {command.UserID} rejected. Message must be 1-{Constraint.NOTIFICATION_MESSAGE_MAX_LENGTH} characters. Length: {message.Length}");
+                    $"Notification from user {command.UserID} rejected. Message needs at least one locale, unique non-empty keys, and values of 1-{Constraint.NOTIFICATION_MESSAGE_MAX_LENGTH} characters.");
 
-            var objective = command.DTO.Objective?.Trim() ?? string.Empty;
-            if (objective.Length == 0 || objective.Length > Constraint.NOTIFICATION_OBJECTIVE_MAX_LENGTH)
-                throw new BadRequest(
+            var objective = Normalize(command.DTO.Objective, Constraint.NOTIFICATION_OBJECTIVE_MAX_LENGTH)
+                ?? throw new BadRequest(
                     ApplicationCode.AdminHandlerCode.PushNotificationObjectiveInvalid,
-                    $"Notification from user {command.UserID} rejected. Objective must be 1-{Constraint.NOTIFICATION_OBJECTIVE_MAX_LENGTH} characters. Length: {objective.Length}");
+                    $"Notification from user {command.UserID} rejected. Objective needs at least one locale, unique non-empty keys, and values of 1-{Constraint.NOTIFICATION_OBJECTIVE_MAX_LENGTH} characters.");
 
             // Id and time come from the server, never from the client
             var notification = new NotificationDTO
@@ -62,6 +60,26 @@ namespace Application.Feature.Admin.Handler
             eventBus.Publish(new NotificationPushedEvent(notification));
 
             return await Task.FromResult(notification);
+        }
+
+        // Trimmed copy of the locale text, or null when it is empty, has a blank or duplicate key, or a value out of range
+        private static LocaleNotificationDTO? Normalize(
+            LocaleNotificationDTO? locale,
+            int maxLength)
+        {
+            var entries = (locale?.Entries ?? new List<LocaleNotificationEntryDTO>())
+                .Select(x => new LocaleNotificationEntryDTO
+                {
+                    Key = x?.Key?.Trim() ?? string.Empty,
+                    Value = x?.Value?.Trim() ?? string.Empty
+                })
+                .ToList();
+
+            var isValid = entries.Count > 0
+                && entries.All(x => x.Key.Length > 0 && x.Value.Length > 0 && x.Value.Length <= maxLength)
+                && entries.Select(x => x.Key).Distinct().Count() == entries.Count;
+
+            return isValid ? new LocaleNotificationDTO { Entries = entries } : null;
         }
         #endregion
     }
