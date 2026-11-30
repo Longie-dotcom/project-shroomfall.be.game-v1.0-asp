@@ -83,6 +83,15 @@ namespace Infrastructure.Realtime
                 .SendAsync(NetworkMethod.OnInventoryCleared);
         }
 
+        public Task SendPlayerBanned(
+            string connectionId,
+            string reason)
+        {
+            return gameHub.Clients
+                .Client(connectionId)
+                .SendAsync(NetworkMethod.OnPlayerBanned, reason);
+        }
+
         public Task SendEconomicUpdated(
             string connectionId,
             EconomicUpdateDTO payload)

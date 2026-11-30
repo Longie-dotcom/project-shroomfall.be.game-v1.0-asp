@@ -1,4 +1,5 @@
 using Application.Feature.Abstraction;
+using Application.Feature.Connection.Command;
 using Application.Feature.Game.Command;
 using Contract.Grpc.Player;
 using Grpc.Core;
@@ -32,6 +33,16 @@ namespace API.GrpcService
             {
                 UserId = userId ?? string.Empty
             };
+        }
+
+        public override async Task<KickPlayerResponse> KickPlayer(
+            KickPlayerRequest request,
+            ServerCallContext context)
+        {
+            await dispatcher.Send<KickPlayerCommand>(
+                new KickPlayerCommand(request.UserId, request.Reason));
+
+            return new KickPlayerResponse();
         }
         #endregion
     }

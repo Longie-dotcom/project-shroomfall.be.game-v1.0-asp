@@ -46,6 +46,7 @@ namespace Application.Configuration
             services.AddScoped<IHandler<FetchSessionCommand, ExistedSessionDTO>, FetchSessionHandler>();
             services.AddScoped<IHandler<LoadSessionCommand, SaveGameDTO>, LoadSessionHandler>();
             services.AddScoped<IHandler<UnloadSessionCommand>, UnloadSessionHandler>();
+            services.AddScoped<IHandler<KickPlayerCommand>, KickPlayerHandler>();
             services.AddScoped<IHandler<UserConnectCommand>, UserConnectHandler>();
             services.AddScoped<IHandler<UserDisconnectCommand>, UserDisconnectHandler>();
 

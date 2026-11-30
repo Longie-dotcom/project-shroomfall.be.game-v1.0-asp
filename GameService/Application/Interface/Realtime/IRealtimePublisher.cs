@@ -50,6 +50,10 @@ namespace Application.Interface.Realtime
             string connectionId,
             QuestProgressInstanceDTO payload);
 
+        Task SendPlayerBanned(
+            string connectionId,
+            string reason);
+
         // ─────────────────────────────
         // Lifecycle (spawn / despawn)
         // ─────────────────────────────
