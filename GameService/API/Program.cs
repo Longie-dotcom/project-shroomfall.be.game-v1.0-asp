@@ -160,6 +160,7 @@ namespace API
             // GRPC
             // ─────────────────────────────
             app.MapGrpcService<CurrencyGrpcService>();
+            app.MapGrpcService<PlayerGrpcService>();
 
             // ─────────────────────────────
             // STARTUP

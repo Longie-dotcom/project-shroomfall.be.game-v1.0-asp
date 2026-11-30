@@ -51,15 +51,16 @@ namespace Application.Configuration
 
             // GAME FEATURE
             services.AddScoped<IHandler<BackHomeCommand, SaveGameDTO>, BackHomeHandler>();
-            services.AddScoped<IHandler<ChatCommand>, ChatHandler>();
-            services.AddScoped<IHandler<FetchChatsCommand, List<ChatDTO>>, FetchChatsHandler>();
-            services.AddScoped<IHandler<FetchNotificationsCommand, List<NotificationDTO>>, FetchNotificationsHandler>();
             services.AddScoped<IHandler<BuyItemCommand>, BuyItemHandler>();
             services.AddScoped<IHandler<CraftItemCommand>, CraftItemHandler>();
+            services.AddScoped<IHandler<ChatCommand>, ChatHandler>();
+            services.AddScoped<IHandler<DropItemCommand>, DropItemHandler>();
             services.AddScoped<IHandler<EnterHubCommand, SaveGameDTO>, EnterHubHandler>();
+            services.AddScoped<IHandler<FetchChatsCommand, List<ChatDTO>>, FetchChatsHandler>();
+            services.AddScoped<IHandler<FetchNotificationsCommand, List<NotificationDTO>>, FetchNotificationsHandler>();
+            services.AddScoped<IHandler<GetPlayerOwnerCommand, string?>, GetPlayerOwnerHandler>();
             services.AddScoped<IHandler<MoveCommand>, MoveHandler>();
             services.AddScoped<IHandler<SellItemCommand>, SellItemHandler>();
-            services.AddScoped<IHandler<DropItemCommand>, DropItemHandler>();
             services.AddScoped<IHandler<UpdateAppearanceCommand>, UpdateAppearanceHandler>();
             services.AddScoped<IHandler<UpdateOwnershipCommand>, UpdateOwnershipHandler>();
             services.AddScoped<IHandler<UseItemCommand>, UseItemHandler>();
