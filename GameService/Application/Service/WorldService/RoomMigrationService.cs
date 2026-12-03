@@ -24,6 +24,7 @@ namespace Application.Service.WorldService
         private readonly IConnectionManager connectionManager;
         private readonly ICacheProvider cacheProvider;
         private readonly CollisionService collisionService;
+        private readonly WorldContext worldContext;
         #endregion
 
         public RoomMigrationService(
@@ -32,7 +33,8 @@ namespace Application.Service.WorldService
             EntitySpawnService entitySpawnService,
             IConnectionManager connectionManager,
             ICacheProvider cacheProvider,
-            CollisionService collisionService)
+            CollisionService collisionService,
+            WorldContext worldContext)
         {
             this.mapper = mapper;
             this.residencyService = residencyService;
@@ -40,12 +42,14 @@ namespace Application.Service.WorldService
             this.connectionManager = connectionManager;
             this.cacheProvider = cacheProvider;
             this.collisionService = collisionService;
+            this.worldContext = worldContext;
         }
 
         #region Methods
         public async Task<RoomInstanceDTO> EnterRoomAsync(
             EntityInstance player,
-            string destinationRoomId)
+            string destinationRoomId,
+            bool useEntrySpawn = false)
         {
             var transform = player.GetComponent<TransformInstance>();
             if (transform == null)
@@ -59,11 +63,16 @@ namespace Application.Service.WorldService
             // Ensure player loaded
             residencyService.EnsurePlayerResident(player);
 
-            // Resolve valid spawn by rules
-            var (spawnPosition, layerZ) = ResolvePlayerSpawn(roomSnapshot.Room, player, transform, roomSnapshot.Entities);
-
             // Restore old room id
             var oldRoomId = transform.RoomSpatialID;
+
+            // Entry spawns only apply to real room-to-room travel; the old room is still loaded at this point
+            var fromRoomDefinitionId = useEntrySpawn && oldRoomId != destinationRoomId
+                ? worldContext.GetRoom(oldRoomId)?.DefinitionID
+                : null;
+
+            // Resolve valid spawn by rules
+            var (spawnPosition, layerZ) = ResolvePlayerSpawn(roomSnapshot.Room, player, transform, roomSnapshot.Entities, fromRoomDefinitionId);
 
             // Standard live gameplay room-to-room migration (works perfectly for same-room teleports too!)
             entitySpawnService.TransitionRoom(player, destinationRoomId, spawnPosition, layerZ);
@@ -117,7 +126,8 @@ namespace Application.Service.WorldService
             RoomSpatial room,
             EntityInstance player,
             TransformInstance transform,
-            IEnumerable<EntityInstance> roomEntities)
+            IEnumerable<EntityInstance> roomEntities,
+            string? fromRoomDefinitionId)
         {
             var roomDefinition = cacheProvider.Room.Get(room.DefinitionID);
             if (roomDefinition == null)
@@ -126,7 +136,11 @@ namespace Application.Service.WorldService
                     $"Room spatial '{room.ID}' references unknown room definition '{room.DefinitionID}'.");
 
             var spawnRules = cacheProvider.Room.GetSpawnRules(room.DefinitionID);
-            var playerSpawnRule = spawnRules.FirstOrDefault(r => r.Type == SpawnRuleType.Player);
+            var playerRules = spawnRules.Where(r => r.Type == SpawnRuleType.Player).ToList();
+            var playerSpawnRule =
+                (fromRoomDefinitionId != null ? playerRules.FirstOrDefault(r => r.FromRoomDefinitionID == fromRoomDefinitionId) : null)
+                ?? playerRules.FirstOrDefault(r => r.FromRoomDefinitionID == null)
+                ?? playerRules.FirstOrDefault();
             if (playerSpawnRule == null)
                 throw new InternalException(
                     ApplicationCode.RoomMigrationServiceCode.PlayerSpawnRuleMissing,

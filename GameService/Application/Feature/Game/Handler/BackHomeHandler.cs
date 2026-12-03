@@ -65,7 +65,8 @@ namespace Application.Feature.Game.Handler
             // Migrate player safely using calculated blueprint rules
             var roomInstance = await roomMigrationService.EnterRoomAsync(
                 player: player,
-                destinationRoomId: ownership.PersonalRoomID);
+                destinationRoomId: ownership.PersonalRoomID,
+                useEntrySpawn: true);
 
             return BuildSaveGame(player, roomInstance);
         }

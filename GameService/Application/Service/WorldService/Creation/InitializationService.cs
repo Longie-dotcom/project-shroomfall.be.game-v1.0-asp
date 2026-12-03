@@ -91,6 +91,10 @@ namespace Application.Service.WorldService.Creation
                 if (rule.Type == SpawnRuleType.Player && (string.IsNullOrEmpty(userId) || ownerId != null))
                     continue;
 
+                // Entry spawns (FromRoomDefinitionID set) are only for room travel, never for a new player
+                if (rule.Type == SpawnRuleType.Player && rule.FromRoomDefinitionID != null)
+                    continue;
+
                 // Enforce exactly 1 spawn for Players, regardless of what the blueprint says.
                 int count = rule.Type == SpawnRuleType.Player ? 1 : random.Next(rule.MinCount, rule.MaxCount + 1);
 

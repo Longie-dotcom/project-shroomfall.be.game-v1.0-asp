@@ -1,5 +1,6 @@
-﻿using Application.Service.WorldService.Creation;
-using Contract;
+﻿using Application.Interface.Cache;
+using Application.Service.WorldService.Creation;
+using Contract.Enum.WorldDomain;
 
 namespace Application.Service.WorldService
 {
@@ -7,25 +8,29 @@ namespace Application.Service.WorldService
     {
         #region Attributes
         private readonly InitializationService initializationService;
+        private readonly ICacheProvider cacheProvider;
         #endregion
 
         #region Properties
         #endregion
 
         public BootstrapService(
-            InitializationService initializationService)
+            InitializationService initializationService,
+            ICacheProvider cacheProvider)
         {
             this.initializationService = initializationService;
+            this.cacheProvider = cacheProvider;
         }
 
         #region Methods
         public async Task LoadAsync()
         {
-            foreach (var hub in Constraint.STATIC_HUB_ROOM_MAPS)
+            // Every public room definition is a permanent hub, spawned under its own definition ID
+            foreach (var hub in cacheProvider.Room.GetAll().Where(room => room.Type == RoomType.PublicSpace))
             {
                 initializationService.InitializeRoom(
-                    hub.DefinitionKey,
-                    hub.SpatialId,
+                    hub.Id,
+                    hub.Id,
                     RoomLifecyclePolicy.Permanent,
                     null);
             }
