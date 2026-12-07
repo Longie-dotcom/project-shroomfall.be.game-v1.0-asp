@@ -7,7 +7,6 @@ namespace API.Helper
     public static class ClaimReader
     {
         #region Methods
-
         public static (string UserId, string? GoogleId, string? Role) GetIdentity(
             ClaimsPrincipal user)
         {
@@ -42,7 +41,6 @@ namespace API.Helper
         {
             return user?.Identity?.IsAuthenticated ?? false;
         }
-
         #endregion
     }
 }
