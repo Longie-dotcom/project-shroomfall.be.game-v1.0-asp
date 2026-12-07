@@ -5,7 +5,7 @@
         void Add(
             string userId,
             string connectionId);
-        void Remove(
+        bool Remove(
             string userId,
             string connectionId);
         string? Get(

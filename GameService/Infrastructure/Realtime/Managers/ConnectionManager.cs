@@ -2,7 +2,6 @@
 using Application.Interface.Realtime.Managers;
 using Application.Interface.Utility;
 using Application.Interface.Realtime.Events.Admin;
-using Domain.DomainException;
 using Microsoft.AspNetCore.SignalR;
 using ResponseCode;
 using System.Collections.Concurrent;
@@ -57,19 +56,13 @@ namespace Infrastructure.Realtime.Managers
             eventBus.Publish(new UserConnectionChangedEvent(userId, connectionId));
         }
 
-        public void Remove(
+        public bool Remove(
             string userId,
             string connectionId)
         {
-            if (!userToConnection.TryGetValue(userId, out var currentConnectionId))
-                throw new BadRequest(
-                    InfrastructureCode.ConnectionManagerCode.ConnectionNotFound,
-                    $"User {userId} does not have an active connection.");
-
-            if (currentConnectionId != connectionId)
-                throw new BadRequest(
-                    InfrastructureCode.ConnectionManagerCode.ConnectionMismatch,
-                    $"Connection {connectionId} does not match the active connection for user {userId}.");
+            // A stale disconnect is normal: the connection was replaced on reconnect or already removed on session unload
+            if (!userToConnection.TryGetValue(userId, out var currentConnectionId) || currentConnectionId != connectionId)
+                return false;
 
             userToConnection.TryRemove(userId, out _);
 
@@ -79,6 +72,7 @@ namespace Infrastructure.Realtime.Managers
                 severity: TelemetrySeverity.Info);
 
             eventBus.Publish(new UserConnectionChangedEvent(userId, null));
+            return true;
         }
 
         public string? Get(

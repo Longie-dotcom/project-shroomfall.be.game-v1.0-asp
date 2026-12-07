@@ -3,6 +3,7 @@ using Application.Service.WorldService;
 using Application.System.Abstraction;
 using Application.System.Queue;
 using Contract;
+using Contract.DTO.Definition.MetaDomain;
 using Contract.Enum.MetaDomain.Effect;
 using Domain.Runtime.EntityDomain.Component;
 using Domain.Runtime.MetaDomain;
@@ -41,16 +42,20 @@ namespace Application.Service.MetaService
                 return;
             }
 
-            // Instant: no duration on a vital (heal, damage, energy) is one-shot, never tracked
-            if (AttributeDefinitions.Get(effect.AttributeType).DomainType == DomainType.Vital)
+            // Instant: no duration and no interval on a vital (heal, damage, energy) is one-shot, never tracked
+            if (IsVital(effect) && !(effect.Interval > 0))
             {
                 characteristicService.ApplyEffectLogic(effectContext);
                 return;
             }
 
-            // Permanent: no duration on a core (equipment) persists until removed
+            // Permanent: no duration on a core (equipment), or on a vital with an interval (passive regen/drain), persists until removed
             ApplyPermanent(container, effectContext);
         }
+
+        private static bool IsVital(
+            EffectDefinitionDTO effect)
+            => AttributeDefinitions.Get(effect.AttributeType).DomainType == DomainType.Vital;
 
         public void RemoveEffect(
             EffectContext effectContext)
@@ -65,7 +70,10 @@ namespace Application.Service.MetaService
             if (existing != null)
             {
                 container.TrackingEffects.Remove(existing);
-                characteristicService.ApplyEffectLogic(effectContext);
+
+                // Only cores need recalculation; re-applying a vital would hit/heal one extra time
+                if (!IsVital(effectDef))
+                    characteristicService.ApplyEffectLogic(effectContext);
             }
         }
 
@@ -96,7 +104,8 @@ namespace Application.Service.MetaService
 
                         // Core effects need recalculation after disappearing.
                         // Vital effects with duration simply stop ticking.
-                        characteristicService.ApplyEffectLogic(effect.Context);
+                        if (!IsVital(effect.Context.Effect))
+                            characteristicService.ApplyEffectLogic(effect.Context);
                     }
                 }
             }
