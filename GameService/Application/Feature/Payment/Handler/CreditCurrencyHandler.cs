@@ -6,9 +6,12 @@ using Application.Interface.Realtime.Managers;
 using Application.Interface.Repository;
 using Application.Interface.Repository.Base;
 using Application.Service.WorldService;
+using Application.Service.WorldService.Persistence;
 using Domain.DomainException;
+using Domain.Runtime.EntityDomain;
 using Domain.Runtime.EntityDomain.Component;
 using Domain.Snapshot.PaymentDomain;
+using Microsoft.Extensions.Logging;
 using ResponseCode;
 
 namespace Application.Feature.Payment.Handler
@@ -20,6 +23,8 @@ namespace Application.Feature.Payment.Handler
         private readonly WorldContext worldContext;
         private readonly ISessionManager sessionManager;
         private readonly IEventBus eventBus;
+        private readonly EntityPersistence entityPersistence;
+        private readonly ILogger<CreditCurrencyHandler> logger;
         #endregion
 
         #region Properties
@@ -29,12 +34,16 @@ namespace Application.Feature.Payment.Handler
             IUnitOfWork nonRelational,
             WorldContext worldContext,
             ISessionManager sessionManager,
-            IEventBus eventBus)
+            IEventBus eventBus,
+            EntityPersistence entityPersistence,
+            ILogger<CreditCurrencyHandler> logger)
         {
             this.nonRelational = nonRelational;
             this.worldContext = worldContext;
             this.sessionManager = sessionManager;
             this.eventBus = eventBus;
+            this.entityPersistence = entityPersistence;
+            this.logger = logger;
         }
 
         #region Methods
@@ -49,11 +58,20 @@ namespace Application.Feature.Payment.Handler
             // Ignore repeated calls for the same transaction
             var logRepo = nonRelational.GetRepository<ICurrencyCreditLogRepository>();
             var logId = command.TransactionID.ToString();
-            if (await logRepo.GetByIdAsync(logId) != null)
+            var existingLog = await logRepo.GetByIdAsync(logId);
+            if (existingLog != null)
+            {
+                logger.LogWarning(
+                    "Credit skipped: transaction {TransactionId} was already credited {Amount} to player {PlayerInstanceId} at {CreditedAt}. No money added now.",
+                    command.TransactionID, existingLog.Amount, existingLog.PlayerInstanceID, existingLog.CreditedAt);
                 return true;
+            }
 
             // Validate session existence (the money goes to the character in session)
             var playerInstanceId = sessionManager.Get(command.UserID);
+            logger.LogInformation(
+                "Credit request: transaction {TransactionId}, user {UserId}, amount {Amount}, session player {PlayerInstanceId}.",
+                command.TransactionID, command.UserID, command.Amount, playerInstanceId ?? "<none>");
             if (string.IsNullOrWhiteSpace(playerInstanceId))
                 throw new BadRequest(
                     ApplicationCode.PaymentHandlerCode.CreditCurrencySessionNotFound,
@@ -82,7 +100,16 @@ namespace Application.Feature.Payment.Handler
                 CreditedAt = DateTime.UtcNow
             });
 
+            int moneyBefore = economic.CurrentMoney;
             economic.AddMoney(command.Amount);
+
+            // The player is otherwise saved only on quit; save now so a restart can't lose money whose log is already written
+            await entityPersistence.SaveManyAsync(new List<EntityInstance> { player });
+
+            logger.LogInformation(
+                "Credit applied: transaction {TransactionId}, player {PlayerInstanceId} money {MoneyBefore} -> {MoneyAfter} (+{Amount}), saved to database.",
+                command.TransactionID, player.ID, moneyBefore, economic.CurrentMoney, command.Amount);
+
             eventBus.Publish(new EconomicUpdatedEvent(player.ID, economic.CurrentMoney));
 
             return false;

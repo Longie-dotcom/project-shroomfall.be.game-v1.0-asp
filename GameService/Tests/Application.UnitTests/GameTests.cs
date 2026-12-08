@@ -9,6 +9,8 @@ using Application.Interface.Repository.Base;
 using Application.Interface.Utility;
 using Application.Service.MetaService;
 using Application.Service.WorldService;
+using Application.Service.WorldService.Persistence;
+using AutoMapper;
 using Contract;
 using Contract.DTO.Feature.Game.Command;
 using Contract.DTO.Feature.Quest.Command;
@@ -19,6 +21,7 @@ using Domain.Abstraction.World;
 using Domain.DomainException;
 using Domain.Runtime.EntityDomain;
 using Domain.Runtime.EntityDomain.Component;
+using Domain.Snapshot.EntityDomain;
 using Domain.Snapshot.PaymentDomain;
 using Moq;
 using Xunit;
@@ -47,12 +50,17 @@ namespace GameUnitTests
         private readonly World w = new();
         private readonly Mock<IUnitOfWork> uow = new();
         private readonly Mock<ICurrencyCreditLogRepository> logs = new();
+        private readonly Mock<IEntitySnapshotRepository> snapshots = new();
         private readonly EconomicInstance economic = new(50);
-        private CreditCurrencyHandler Sut => new(uow.Object, w.Context, w.Sessions.Object, w.Events.Object);
+        // The factory is only used for loading, never by SaveManyAsync
+        private CreditCurrencyHandler Sut => new(uow.Object, w.Context, w.Sessions.Object, w.Events.Object,
+            new EntityPersistence(Mock.Of<IMapper>(), uow.Object, null!),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreditCurrencyHandler>.Instance);
 
         public UC45_CreditCurrency()
         {
             uow.Setup(u => u.GetRepository<ICurrencyCreditLogRepository>()).Returns(logs.Object);
+            uow.Setup(u => u.GetRepository<IEntitySnapshotRepository>()).Returns(snapshots.Object);
             w.Player.AddComponent(economic);
         }
 
@@ -64,6 +72,7 @@ namespace GameUnitTests
             Assert.Equal(150, economic.CurrentMoney);
             logs.Verify(l => l.AddAsync(It.Is<CurrencyCreditLog>(c => c.ID == "10" && c.Amount == 100 && c.PlayerInstanceID == "p1")), Times.Once);
             w.Events.Verify(e => e.Publish(It.IsAny<IEvent>()), Times.Once);
+            snapshots.Verify(r => r.UpdateManyAsync(It.IsAny<IEnumerable<EntitySnapshot>>()), Times.Once);
         }
 
         [Fact]
@@ -72,6 +81,7 @@ namespace GameUnitTests
             logs.Setup(l => l.GetByIdAsync("10")).ReturnsAsync(new CurrencyCreditLog { ID = "10" });
             Assert.True(await Sut.Handle(new CreditCurrencyCommand(10, "u1", 100)));
             Assert.Equal(50, economic.CurrentMoney);
+            snapshots.Verify(r => r.UpdateManyAsync(It.IsAny<IEnumerable<EntitySnapshot>>()), Times.Never);
         }
 
         [Fact]
