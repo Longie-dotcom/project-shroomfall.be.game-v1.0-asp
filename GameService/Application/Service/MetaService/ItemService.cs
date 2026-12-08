@@ -497,7 +497,7 @@ namespace Application.Service.MetaService
                     ApplicationCode.ItemServiceCode.RangedMissingTransform,
                     $"Entity {entity.ID} missing TransformInstance for using ranged.");
 
-            var (projectileSpawnPos, finalDirection) = ResolveProjectileSpawn(entity, transform, targetVector);
+            var (projectileSpawnPos, finalDirection) = ResolveProjectileSpawn(entity, transform, targetVector, config.EntityDefinitionID);
 
             var spawnContext = new ProjectileEntityCreateContext(
                 Guid.NewGuid().ToString(),
@@ -523,7 +523,7 @@ namespace Application.Service.MetaService
                     ApplicationCode.ItemServiceCode.MeleeMissingTransform,
                     $"Entity {entity.ID} missing TransformInstance for using melee.");
 
-            var (projectileSpawnPos, finalDirection) = ResolveProjectileSpawn(entity, transform, targetVector);
+            var (projectileSpawnPos, finalDirection) = ResolveProjectileSpawn(entity, transform, targetVector, config.EntityDefinitionID);
 
             var spawnContext = new ProjectileEntityCreateContext(
                 Guid.NewGuid().ToString(),
@@ -588,7 +588,8 @@ namespace Application.Service.MetaService
         private (Vector2 startPos, Vector2 direction) ResolveProjectileSpawn(
             EntityInstance entity,
             TransformInstance transform,
-            Vector2 targetVector)
+            Vector2 targetVector,
+            string projectileDefinitionId)
         {
             var collision = entity.GetComponent<CollisionInstance>();
 
@@ -608,8 +609,14 @@ namespace Application.Service.MetaService
                 ? Vector2.Normalize(rawDir)
                 : FacingToVector(transform.FacingDirection);
 
-            // 3. Spawn at the caster's collision center; collision masks keep a projectile from hitting its own side
-            return (casterCenter, finalDirection);
+            // 3. Put the projectile's collision center on the caster's collision center; collision masks keep a projectile from hitting its own side.
+            //    Entity positions are anchors, and a collision center is anchor + offset, so subtract the projectile's own offset
+            var projectileCollision = cacheProvider.Collision.GetByEntity(projectileDefinitionId);
+            Vector2 projectileOffset = projectileCollision == null
+                ? Vector2.Zero
+                : new Vector2(projectileCollision.OffsetX, projectileCollision.OffsetY);
+
+            return (casterCenter - projectileOffset, finalDirection);
         }
 
         private static Vector2 FacingToVector(

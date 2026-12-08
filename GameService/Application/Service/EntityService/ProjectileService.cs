@@ -1,7 +1,9 @@
-﻿using Application.Service.WorldService;
+﻿using Application.Interface.Cache;
+using Application.Service.WorldService;
 using Application.Service.WorldService.Creation;
 using Application.System.Abstraction;
 using Application.System.Queue;
+using Contract.Common;
 using Domain.Runtime.EntityDomain;
 using Domain.Runtime.EntityDomain.Component;
 
@@ -12,6 +14,7 @@ namespace Application.Service.EntityService
         #region Attributes
         private readonly WorldContext worldContext;
         private readonly EntitySpawnService entitySpawnService;
+        private readonly ICacheProvider cacheProvider;
         #endregion
 
         #region Properties
@@ -19,10 +22,12 @@ namespace Application.Service.EntityService
 
         public ProjectileService(
             WorldContext worldContext, 
-            EntitySpawnService entitySpawnService)
+            EntitySpawnService entitySpawnService,
+            ICacheProvider cacheProvider)
         {
             this.worldContext = worldContext;
             this.entitySpawnService = entitySpawnService;
+            this.cacheProvider = cacheProvider;
         }
 
         #region Methods
@@ -57,17 +62,29 @@ namespace Application.Service.EntityService
             if (transform == null)
                 return false;
 
+            if (string.IsNullOrEmpty(projectile.OnImpactSpawnEntityDefinitionID))
+                return true;
+
+            // Put the impact's collision center on the projectile's collision center (center = anchor + collision offset)
+            Vector2 center = transform.Position;
+            var collision = entity.GetComponent<CollisionInstance>();
+            if (collision != null)
+                center += collision.CollisionOffset;
+
+            var impactCollision = cacheProvider.Collision.GetByEntity(projectile.OnImpactSpawnEntityDefinitionID);
+            if (impactCollision != null)
+                center -= new Vector2(impactCollision.OffsetX, impactCollision.OffsetY);
+
             // Projectile context so the factory accepts projectile children; other types only read the base fields
-            if (!string.IsNullOrEmpty(projectile.OnImpactSpawnEntityDefinitionID))
-                entitySpawnService.Spawn(
-                    new ProjectileEntityCreateContext(
-                        Guid.NewGuid().ToString(),
-                        projectile.OnImpactSpawnEntityDefinitionID,
-                        transform.RoomSpatialID,
-                        transform.LayerZ,
-                        transform.Position,
-                        projectile.Direction,
-                        entity.GetComponent<TriggeredEffectInstance>()?.SourceEntityID ?? entity.ID));
+            entitySpawnService.Spawn(
+                new ProjectileEntityCreateContext(
+                    Guid.NewGuid().ToString(),
+                    projectile.OnImpactSpawnEntityDefinitionID,
+                    transform.RoomSpatialID,
+                    transform.LayerZ,
+                    center,
+                    projectile.Direction,
+                    entity.GetComponent<TriggeredEffectInstance>()?.SourceEntityID ?? entity.ID));
 
             return true;
         }
