@@ -66,6 +66,15 @@ namespace Infrastructure.Realtime
                 .SendAsync(NetworkMethod.OnPlayerCharacteristicSync, payload);
         }
 
+        public Task SendPlayerEffectSync(
+            string connectionId,
+            EffectContainerInstanceDTO payload)
+        {
+            return gameHub.Clients
+                .Client(connectionId)
+                .SendAsync(NetworkMethod.OnPlayerEffectSync, payload);
+        }
+
         public Task SendInventoryItemChanged(
             string connectionId,
             InventoryItemChangedDTO payload)

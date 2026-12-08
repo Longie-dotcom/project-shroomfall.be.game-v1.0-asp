@@ -31,6 +31,10 @@ namespace Application.Interface.Realtime
             string connectionId,
             CharacteristicInstanceDTO payload);
 
+        Task SendPlayerEffectSync(
+            string connectionId,
+            EffectContainerInstanceDTO payload);
+
         Task SendInventoryItemChanged(
             string connectionId,
             InventoryItemChangedDTO payload);

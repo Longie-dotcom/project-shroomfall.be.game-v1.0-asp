@@ -1,10 +1,13 @@
-﻿using Application.Service.EntityService;
+﻿using Application.Interface.Realtime.Events;
+using Application.Interface.Realtime.Events.Game;
+using Application.Service.EntityService;
 using Application.Service.WorldService;
 using Application.System.Abstraction;
 using Application.System.Queue;
 using Contract;
 using Contract.DTO.Definition.MetaDomain;
 using Contract.Enum.MetaDomain.Effect;
+using Domain.Runtime.EntityDomain;
 using Domain.Runtime.EntityDomain.Component;
 using Domain.Runtime.MetaDomain;
 
@@ -15,14 +18,17 @@ namespace Application.Service.MetaService
         #region Attributes
         private readonly WorldContext worldContext;
         private readonly CharacteristicService characteristicService;
+        private readonly IEventBus eventBus;
         #endregion
 
         public EffectService(
             WorldContext worldContext,
-            CharacteristicService characteristicService)
+            CharacteristicService characteristicService,
+            IEventBus eventBus)
         {
             this.worldContext = worldContext;
             this.characteristicService = characteristicService;
+            this.eventBus = eventBus;
         }
 
         #region Methods
@@ -70,6 +76,7 @@ namespace Application.Service.MetaService
             if (existing != null)
             {
                 container.TrackingEffects.Remove(existing);
+                PublishSync(effectContext.Target, container);
 
                 // Only cores need recalculation; re-applying a vital would hit/heal one extra time
                 if (!IsVital(effectDef))
@@ -101,6 +108,7 @@ namespace Application.Service.MetaService
                     if (effect.IsExpired())
                     {
                         container.TrackingEffects.Remove(effect);
+                        PublishSync(entity, container);
 
                         // Core effects need recalculation after disappearing.
                         // Vital effects with duration simply stop ticking.
@@ -121,6 +129,7 @@ namespace Application.Service.MetaService
             if (existing != null)
             {
                 existing.ResetTimer(definition.Duration!.Value);
+                PublishSync(context.Target, container);
                 return;
             }
 
@@ -129,6 +138,7 @@ namespace Application.Service.MetaService
                 context,
                 definition.Duration,
                 definition.Interval));
+            PublishSync(context.Target, container);
 
             characteristicService.ApplyEffectLogic(context);
         }
@@ -148,8 +158,18 @@ namespace Application.Service.MetaService
                 context,
                 null,
                 definition.Interval));
+            PublishSync(context.Target, container);
 
             characteristicService.ApplyEffectLogic(context);
+        }
+
+        private void PublishSync(
+            EntityInstance entity,
+            EffectContainerInstance container)
+        {
+            eventBus.Publish(new PlayerEffectSyncEvent(
+                entityInstanceId: entity.ID,
+                effectContainerInstance: container));
         }
         #endregion
     }
