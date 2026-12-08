@@ -12,6 +12,7 @@ namespace Domain.Runtime.EntityDomain.Component
         public float Velocity { get; }
         public Vector2 Direction { get; set; }
         public string? OnImpactSpawnEntityDefinitionID { get; }
+        public bool Impacted { get; set; }
         #endregion
 
         public ProjectileInstance(

@@ -124,8 +124,12 @@ namespace Application.System.System
                 }
             }
 
-            // Impact once per projectile; despawn queued first so a failed impact spawn can't keep it alive
-            if (result.TriggeredEntities.Count > 0 && entity.GetComponent<ProjectileInstance>() != null)
+            // Impact once per projectile on any touch or block (map tiles only block, they never trigger);
+            // a non-moving projectile (e.g. an explosion) only ends on a touch, so it can't die from overlapping a wall.
+            // Despawn queued first so a failed impact spawn can't keep it alive
+            var projectile = entity.GetComponent<ProjectileInstance>();
+            if (projectile != null
+                && (result.TriggeredEntities.Count > 0 || (result.Blocked && projectile.Velocity > 0f)))
             {
                 commandBuffer.Commands.Enqueue(new EntityDespawnCommand(entity.ID, false));
 

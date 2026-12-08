@@ -608,21 +608,8 @@ namespace Application.Service.MetaService
                 ? Vector2.Normalize(rawDir)
                 : FacingToVector(transform.FacingDirection);
 
-            // 3. Spawn on the circle that encloses the caster's collision, so the start distance is the same in every direction
-            float spawnRadius = collision?.CollisionShape switch
-            {
-                CircleShape circle => circle.Radius,
-                BoxShape box => MathF.Sqrt(box.Width * box.Width + box.Height * box.Height) / 2f, // half diagonal
-                PointShape => 0f,
-                _ => 0.4f // no collision: fallback body radius
-            };
-
-            float spawnOffsetDist = spawnRadius + 0.4f; // tiny padding so the projectile never starts inside the caster
-
-            // 4. Calculate final Spawn Position
-            Vector2 projectileSpawnPos = casterCenter + (finalDirection * spawnOffsetDist);
-
-            return (projectileSpawnPos, finalDirection);
+            // 3. Spawn at the caster's collision center; collision masks keep a projectile from hitting its own side
+            return (casterCenter, finalDirection);
         }
 
         private static Vector2 FacingToVector(

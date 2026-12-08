@@ -12,18 +12,21 @@ namespace Application.System.Queue
         public Vector2 FinalPosition { get; }
         public int LayerZ { get; }
         public HashSet<EntityInstance> TriggeredEntities { get; }
+        public bool Blocked { get; }
         #endregion
 
         public MovementResult(
             string entityInstanceID,
             Vector2 finalPosition,
             int layerZ,
-            HashSet<EntityInstance> triggeredEntities)
+            HashSet<EntityInstance> triggeredEntities,
+            bool blocked)
         {
             EntityInstanceID = entityInstanceID;
             FinalPosition = finalPosition;
             LayerZ = layerZ;
             TriggeredEntities = triggeredEntities;
+            Blocked = blocked;
         }
     }
 

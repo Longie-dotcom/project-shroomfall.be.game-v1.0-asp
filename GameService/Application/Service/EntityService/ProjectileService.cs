@@ -47,15 +47,18 @@ namespace Application.Service.EntityService
             EntityInstance entity)
         {
             var projectile = entity.GetComponent<ProjectileInstance>();
-            if (projectile == null)
+            if (projectile == null || projectile.Impacted)
                 return false;
+
+            // The despawn lands a tick later, so a hit and an expiry in between must not spawn a second impact
+            projectile.Impacted = true;
 
             var transform = entity.GetComponent<TransformInstance>();
             if (transform == null)
                 return false;
 
+            // Projectile context so the factory accepts projectile children; other types only read the base fields
             if (!string.IsNullOrEmpty(projectile.OnImpactSpawnEntityDefinitionID))
-                // Projectile context so the factory accepts projectile children; other types only read the base fields
                 entitySpawnService.Spawn(
                     new ProjectileEntityCreateContext(
                         Guid.NewGuid().ToString(),
@@ -74,7 +77,7 @@ namespace Application.Service.EntityService
             EntityInstance entity)
         {
             var projectile = entity.GetComponent<ProjectileInstance>();
-            if (projectile == null) return null;
+            if (projectile == null || projectile.Impacted) return null; // waiting for its despawn
 
             var transform = entity.GetComponent<TransformInstance>();
             if (transform == null) return null;

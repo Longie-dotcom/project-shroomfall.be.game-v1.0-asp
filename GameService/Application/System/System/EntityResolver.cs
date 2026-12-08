@@ -90,7 +90,8 @@ namespace Application.System.System
                 cmd.EntityInstanceID,
                 finalPos,
                 collision.LayerZ,
-                collision.Triggers));
+                collision.Triggers,
+                collision.BlockX || collision.BlockY));
         }
 
         private void ResolveItemAction(
