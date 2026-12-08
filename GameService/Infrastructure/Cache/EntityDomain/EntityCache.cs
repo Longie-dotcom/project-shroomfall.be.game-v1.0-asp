@@ -18,8 +18,7 @@ namespace Infrastructure.Cache.EntityDomain
         public void Load(
             List<EntityDefinitionDTO> data)
         {
-            entities.Clear();
-
+            // Swap the reference only: clearing the old dictionary would empty it under readers mid-tick
             entities = data.ToDictionary(
                 x => x.Id,
                 x => x);

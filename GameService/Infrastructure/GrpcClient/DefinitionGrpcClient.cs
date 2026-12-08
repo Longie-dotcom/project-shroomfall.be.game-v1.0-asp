@@ -26,6 +26,14 @@ namespace Infrastructure.GrpcClient
                 new DefinitionCacheRequest(),
                 cancellationToken: cancellationToken);
         }
+
+        public async Task RequestFullResyncAsync(
+            CancellationToken cancellationToken = default)
+        {
+            await client.RequestDefinitionCacheAsync(
+                new DefinitionCacheRequest { FullResync = true },
+                cancellationToken: cancellationToken);
+        }
         #endregion
     }
 }

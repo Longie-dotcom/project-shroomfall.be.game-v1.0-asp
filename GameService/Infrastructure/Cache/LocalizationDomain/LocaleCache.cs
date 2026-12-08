@@ -21,19 +21,22 @@ namespace Infrastructure.Cache.LocalizationDomain
         public void Load(
             IEnumerable<LocaleDTO> data)
         {
-            map = data.ToDictionary(x => x.Code);
-
-            entriesByLocale.Clear();
+            var newMap = data.ToDictionary(x => x.Code);
+            var newEntriesByLocale = new Dictionary<string, Dictionary<string, LocalizationEntryDTO>>();
 
             foreach (var locale in data)
             {
-                entriesByLocale[locale.Code] = locale.LocalizationEntries.ToDictionary(x => x.Key);
+                newEntriesByLocale[locale.Code] = locale.LocalizationEntries.ToDictionary(x => x.Key);
             }
 
             if (data.FirstOrDefault(x => x.IsDefault) == null)
                 throw new InternalException(
                     InfrastructureCode.LocaleCacheCode.NoDefaultLocale,
                     "No default locale is configured in the localization dataset.");
+
+            // Swap only after validation, so a bad dataset keeps the old locales
+            map = newMap;
+            entriesByLocale = newEntriesByLocale;
         }
 
 

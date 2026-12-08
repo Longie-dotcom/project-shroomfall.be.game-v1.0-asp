@@ -23,29 +23,34 @@ namespace Infrastructure.Cache.EntityDomain.Component
         public void Load(
             List<CharacteristicDefinitionDTO> data)
         {
-            byId = data.ToDictionary(x => x.ID!.Value, x => x);
-
-            byEntityId.Clear();
+            var newById = data.ToDictionary(x => x.ID!.Value, x => x);
+            var newByEntityId = new Dictionary<string, CharacteristicDefinitionDTO>();
+            var newAttributeLookup = new Dictionary<(Guid CharacteristicId, AttributeType Type, int Level), (AttributeValueDTO Attribute, AttributeGrowthValueDTO Growth)>();
 
             foreach (var item in data)
             {
                 var key = item.EntityDefinitionID;
 
-                if (byEntityId.TryGetValue(key, out var existing))
+                if (newByEntityId.TryGetValue(key, out var existing))
                     throw new InternalException(
                         InfrastructureCode.CharacteristicCacheCode.DuplicateCharacteristicComponent,
                         $"Duplicate component detected for EntityDefinitionID '{key}' in {typeof(CharacteristicCache).Name}. Existing: {existing.ID}, New: {item.ID}");
 
-                byEntityId[key] = item;
+                newByEntityId[key] = item;
 
                 foreach (var attr in item.AttributeValues)
                 {
                     foreach (var growth in attr.AttributeGrowthValues)
                     {
-                        attributeLookup[(item.ID!.Value, attr.Type, growth.Level)] = (attr, growth);
+                        newAttributeLookup[(item.ID!.Value, attr.Type, growth.Level)] = (attr, growth);
                     }
                 }
             }
+
+            // Swap only after a full build: readers never see a half-built cache, and a failed load keeps the old one
+            byId = newById;
+            byEntityId = newByEntityId;
+            attributeLookup = newAttributeLookup;
         }
 
         public IEnumerable<CharacteristicDefinitionDTO> GetAll()

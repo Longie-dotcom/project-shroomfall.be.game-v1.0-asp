@@ -7,10 +7,23 @@ using Contract.DTO.Messaging;
 
 namespace Application.Interface.Cache
 {
+    public enum DeltaResult
+    {
+        Applied,
+        AlreadyApplied, // older or duplicate release: nothing to do
+        VersionGap      // a release was missed: the caller must request a full resync
+    }
+
     public interface ICacheProvider
     {
+        // The definition version currently loaded (0 = nothing loaded yet)
+        long Version { get; }
+
         Task LoadAllAsync(
             DefinitionCacheDTO dto);
+
+        Task<DeltaResult> ApplyDeltaAsync(
+            DefinitionDeltaDTO delta);
 
         IAICache AI { get; }
         IAppearanceCache Appearance { get; }

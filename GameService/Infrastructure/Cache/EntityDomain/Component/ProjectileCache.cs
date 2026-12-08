@@ -21,21 +21,24 @@ namespace Infrastructure.Cache.EntityDomain.Component
         public void Load(
             List<ProjectileDefinitionDTO> data)
         {
-            byId = data.ToDictionary(x => x.ID!.Value, x => x);
-
-            byEntityId.Clear();
+            var newById = data.ToDictionary(x => x.ID!.Value, x => x);
+            var newByEntityId = new Dictionary<string, ProjectileDefinitionDTO>();
 
             foreach (var item in data)
             {
                 var key = item.EntityDefinitionID;
 
-                if (byEntityId.TryGetValue(key, out var existing))
+                if (newByEntityId.TryGetValue(key, out var existing))
                     throw new InternalException(
                         InfrastructureCode.ProjectileCacheCode.DuplicateProjectileComponent,
                         $"Duplicate component detected for EntityDefinitionID '{key}' in {typeof(ProjectileCache).Name}. Existing: {existing.ID}, New: {item.ID}");
 
-                byEntityId[key] = item;
+                newByEntityId[key] = item;
             }
+
+            // Swap only after a full build: readers never see a half-built cache, and a failed load keeps the old one
+            byId = newById;
+            byEntityId = newByEntityId;
         }
 
         public IEnumerable<ProjectileDefinitionDTO> GetAll()

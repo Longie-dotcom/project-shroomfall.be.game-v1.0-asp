@@ -42,6 +42,7 @@ namespace Infrastructure.Configuration
                 // CONSUMER
                 configurator.AddConsumer<DefinitionCacheConsumer>();
                 configurator.AddConsumer<GameStartupConsumer>();
+                configurator.AddConsumer<DefinitionDeltaConsumer>(c => c.ConcurrentMessageLimit = 1);
 
                 configurator.UsingRabbitMq((context, cfg) =>
                 {

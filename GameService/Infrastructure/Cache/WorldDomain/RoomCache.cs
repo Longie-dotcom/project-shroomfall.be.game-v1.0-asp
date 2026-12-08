@@ -9,9 +9,9 @@ namespace Infrastructure.Cache.WorldDomain
     {
         #region Attributes
         private Dictionary<string, RoomDefinitionDTO> map = new();
-        private readonly Dictionary<string, Dictionary<int, Dictionary<(int cx, int cy), CellDTO[,]>>> cellIndex = new();
-        private readonly Dictionary<string, List<EntitySpawnRuleDTO>> spawnRuleIndex = new();
-        private readonly Dictionary<string, List<int>> sortedLayers = new();
+        private Dictionary<string, Dictionary<int, Dictionary<(int cx, int cy), CellDTO[,]>>> cellIndex = new();
+        private Dictionary<string, List<EntitySpawnRuleDTO>> spawnRuleIndex = new();
+        private Dictionary<string, List<int>> sortedLayers = new();
         #endregion
 
         #region Properties
@@ -25,31 +25,73 @@ namespace Infrastructure.Cache.WorldDomain
             IEnumerable<CellDTO> cellData,
             IEnumerable<EntitySpawnRuleDTO> entitySpawnRuleData)
         {
+            // Build everything into new dictionaries first; the world loop keeps reading the old ones meanwhile
             // ROOM DEFINITIONS
-            map = roomData.ToDictionary(
+            var newMap = roomData.ToDictionary(
                 room => room.Id);
 
-            // CLEAR OLD INDEXES
-            cellIndex.Clear();
-            spawnRuleIndex.Clear();
-            sortedLayers.Clear();
-
             // CELL INDEX
+            var newCellIndex = new Dictionary<string, Dictionary<int, Dictionary<(int cx, int cy), CellDTO[,]>>>();
+            var newSortedLayers = new Dictionary<string, List<int>>();
             foreach (var roomGroup in cellData.GroupBy(
                 cell => cell.RoomDefinitionID))
             {
                 IndexCells(
                     roomGroup.Key,
-                    roomGroup);
+                    roomGroup,
+                    newCellIndex,
+                    newSortedLayers);
             }
 
             // SPAWN RULE INDEX
+            var newSpawnRuleIndex = new Dictionary<string, List<EntitySpawnRuleDTO>>();
             foreach (var roomGroup in entitySpawnRuleData.GroupBy(
                 rule => rule.RoomDefinitionID))
             {
-                spawnRuleIndex[roomGroup.Key] =
+                newSpawnRuleIndex[roomGroup.Key] =
                     roomGroup.ToList();
             }
+
+            // SWAP
+            map = newMap;
+            cellIndex = newCellIndex;
+            sortedLayers = newSortedLayers;
+            spawnRuleIndex = newSpawnRuleIndex;
+        }
+
+        public void Apply(
+            IReadOnlyCollection<string> roomIds,
+            IEnumerable<RoomDefinitionDTO> roomData,
+            IEnumerable<CellDTO> cellData,
+            IEnumerable<EntitySpawnRuleDTO> entitySpawnRuleData)
+        {
+            // Copy, drop the listed rooms, index their new data, then swap (same rule as Load: readers never see a half-built index)
+            var newMap = new Dictionary<string, RoomDefinitionDTO>(map);
+            var newCellIndex = new Dictionary<string, Dictionary<int, Dictionary<(int cx, int cy), CellDTO[,]>>>(cellIndex);
+            var newSortedLayers = new Dictionary<string, List<int>>(sortedLayers);
+            var newSpawnRuleIndex = new Dictionary<string, List<EntitySpawnRuleDTO>>(spawnRuleIndex);
+
+            foreach (var roomId in roomIds)
+            {
+                newMap.Remove(roomId);
+                newCellIndex.Remove(roomId);
+                newSortedLayers.Remove(roomId);
+                newSpawnRuleIndex.Remove(roomId);
+            }
+
+            foreach (var room in roomData)
+                newMap[room.Id] = room;
+
+            foreach (var roomGroup in cellData.GroupBy(cell => cell.RoomDefinitionID))
+                IndexCells(roomGroup.Key, roomGroup, newCellIndex, newSortedLayers);
+
+            foreach (var roomGroup in entitySpawnRuleData.GroupBy(rule => rule.RoomDefinitionID))
+                newSpawnRuleIndex[roomGroup.Key] = roomGroup.ToList();
+
+            map = newMap;
+            cellIndex = newCellIndex;
+            sortedLayers = newSortedLayers;
+            spawnRuleIndex = newSpawnRuleIndex;
         }
 
         public IReadOnlyCollection<RoomDefinitionDTO> GetAll()
@@ -107,7 +149,9 @@ namespace Infrastructure.Cache.WorldDomain
 
         private void IndexCells(
             string roomId,
-            IEnumerable<CellDTO> cells)
+            IEnumerable<CellDTO> cells,
+            Dictionary<string, Dictionary<int, Dictionary<(int cx, int cy), CellDTO[,]>>> cellIndex,
+            Dictionary<string, List<int>> sortedLayers)
         {
             var layerMap = new Dictionary<int, Dictionary<(int cx, int cy), CellDTO[,]>>();
 

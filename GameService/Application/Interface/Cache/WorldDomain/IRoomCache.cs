@@ -8,6 +8,13 @@ namespace Application.Interface.Cache.WorldDomain
             IEnumerable<RoomDefinitionDTO> roomData,
             IEnumerable<CellDTO> cellData,
             IEnumerable<EntitySpawnRuleDTO> entitySpawnRuleData);
+
+        // Replaces only the listed rooms (a listed room missing from roomData is removed)
+        void Apply(
+            IReadOnlyCollection<string> roomIds,
+            IEnumerable<RoomDefinitionDTO> roomData,
+            IEnumerable<CellDTO> cellData,
+            IEnumerable<EntitySpawnRuleDTO> entitySpawnRuleData);
         IReadOnlyCollection<RoomDefinitionDTO> GetAll();
         RoomDefinitionDTO? Get(
             string id);
