@@ -12,6 +12,7 @@ namespace Infrastructure.Cache.EntityDomain.Component
         private Dictionary<Guid, CharacteristicDefinitionDTO> byId = new();
         private Dictionary<string, CharacteristicDefinitionDTO> byEntityId = new();
         private Dictionary<(Guid CharacteristicId, AttributeType Type, int Level), (AttributeValueDTO Attribute, AttributeGrowthValueDTO Growth)> attributeLookup = new();
+        private Dictionary<Guid, string> retiredEntityIds = new();
         #endregion
 
         #region Properties
@@ -47,10 +48,21 @@ namespace Infrastructure.Cache.EntityDomain.Component
                 }
             }
 
+            // Old IDs that this load drops, mapped to their entity so live entities still resolve
+            var newRetired = new Dictionary<Guid, string>(retiredEntityIds);
+            foreach (var (id, old) in byId)
+            {
+                if (!newById.ContainsKey(id))
+                    newRetired[id] = old.EntityDefinitionID;
+            }
+            foreach (var id in newById.Keys)
+                newRetired.Remove(id);
+
             // Swap only after a full build: readers never see a half-built cache, and a failed load keeps the old one
             byId = newById;
             byEntityId = newByEntityId;
             attributeLookup = newAttributeLookup;
+            retiredEntityIds = newRetired;
         }
 
         public IEnumerable<CharacteristicDefinitionDTO> GetAll()
@@ -61,8 +73,7 @@ namespace Infrastructure.Cache.EntityDomain.Component
         public CharacteristicDefinitionDTO? Get(
             Guid id)
         {
-            byId.TryGetValue(id, out var value);
-            return value;
+            return byId.TryGetValue(id, out var value) ? value : GetRetired(id);
         }
 
         public CharacteristicDefinitionDTO? GetByEntity(
@@ -77,9 +88,20 @@ namespace Infrastructure.Cache.EntityDomain.Component
             int level,
             AttributeType type)
         {
-            return attributeLookup.TryGetValue((characteristicId, type, level), out var value)
+            if (attributeLookup.TryGetValue((characteristicId, type, level), out var value))
+                return value;
+
+            // An ID replaced by a newer definition: read the entity's current characteristic instead
+            var current = GetRetired(characteristicId);
+            return current != null && attributeLookup.TryGetValue((current.ID!.Value, type, level), out value)
                 ? value
                 : null;
+        }
+
+        private CharacteristicDefinitionDTO? GetRetired(
+            Guid id)
+        {
+            return retiredEntityIds.TryGetValue(id, out var entityId) ? GetByEntity(entityId) : null;
         }
         #endregion
     }

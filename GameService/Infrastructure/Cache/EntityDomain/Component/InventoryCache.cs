@@ -10,6 +10,7 @@ namespace Infrastructure.Cache.EntityDomain.Component
         #region Attributes
         private Dictionary<Guid, InventoryDefinitionDTO> byId = new();
         private Dictionary<string, InventoryDefinitionDTO> byEntityId = new();
+        private Dictionary<Guid, string> retiredEntityIds = new();
         #endregion
 
         #region Properties
@@ -36,9 +37,20 @@ namespace Infrastructure.Cache.EntityDomain.Component
                 newByEntityId[key] = item;
             }
 
+            // Old IDs that this load drops, mapped to their entity so live entities still resolve
+            var newRetired = new Dictionary<Guid, string>(retiredEntityIds);
+            foreach (var (id, old) in byId)
+            {
+                if (!newById.ContainsKey(id))
+                    newRetired[id] = old.EntityDefinitionID;
+            }
+            foreach (var id in newById.Keys)
+                newRetired.Remove(id);
+
             // Swap only after a full build: readers never see a half-built cache, and a failed load keeps the old one
             byId = newById;
             byEntityId = newByEntityId;
+            retiredEntityIds = newRetired;
         }
 
         public IEnumerable<InventoryDefinitionDTO> GetAll()
@@ -49,8 +61,10 @@ namespace Infrastructure.Cache.EntityDomain.Component
         public InventoryDefinitionDTO? Get(
             Guid id)
         {
-            byId.TryGetValue(id, out var value);
-            return value;
+            // An ID replaced by a newer definition resolves to the entity's current inventory
+            if (byId.TryGetValue(id, out var value))
+                return value;
+            return retiredEntityIds.TryGetValue(id, out var entityId) ? GetByEntity(entityId) : null;
         }
 
         public InventoryDefinitionDTO? GetByEntity(

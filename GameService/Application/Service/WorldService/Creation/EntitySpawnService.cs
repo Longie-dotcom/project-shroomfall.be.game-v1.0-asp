@@ -112,7 +112,7 @@ namespace Application.Service.WorldService.Creation
     public class EntitySpawnService : ITickService
     {
         #region Attributes
-        private const float POPULATION_TICK_PER_SECOND = 10f;
+        private const float POPULATION_TICK_PER_SECOND = 3f; // spawn cooldown: missing entities come back on the next check
         private const int SPAWN_CELL_ATTEMPTS = 5;
 
         private readonly IEventBus eventBus;
@@ -169,29 +169,33 @@ namespace Application.Service.WorldService.Creation
                         continue;
 
                     population.TryGetValue((room.ID, rule.EntityDefinitionID), out var alive);
-                    if (alive >= rule.MaxCount)
-                        continue;
 
-                    // One refill per rule per check, so the population trickles back instead of popping in at once
-                    try
+                    // Refill every missing slot so the room is back at max after each cooldown
+                    for (int i = alive; i < rule.MaxCount; i++)
                     {
-                        var (position, layerZ) = ResolveRulePosition(room.DefinitionID, rule);
+                        try
+                        {
+                            var (position, layerZ) = ResolveRulePosition(room.DefinitionID, rule);
 
-                        Spawn(
-                            new WorldEntityCreateContext(
-                                $"{Guid.NewGuid()}_{rule.EntityDefinitionID}",
-                                rule.EntityDefinitionID,
-                                room.ID,
-                                layerZ,
-                                position),
-                            resolvePosition: true);
-                    }
-                    catch (InternalException ex)
-                    {
-                        telemetryQueue.EnqueueAlert(
-                            ex.Code,
-                            ex.Message,
-                            TelemetrySeverity.Error);
+                            Spawn(
+                                new WorldEntityCreateContext(
+                                    $"{Guid.NewGuid()}_{rule.EntityDefinitionID}",
+                                    rule.EntityDefinitionID,
+                                    room.ID,
+                                    layerZ,
+                                    position),
+                                resolvePosition: true);
+                        }
+                        catch (InternalException ex)
+                        {
+                            telemetryQueue.EnqueueAlert(
+                                ex.Code,
+                                ex.Message,
+                                TelemetrySeverity.Error);
+
+                            // Retry this rule on the next check instead of alerting once per missing slot
+                            break;
+                        }
                     }
                 }
             }
