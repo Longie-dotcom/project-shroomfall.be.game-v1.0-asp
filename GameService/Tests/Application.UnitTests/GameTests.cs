@@ -70,7 +70,7 @@ namespace GameUnitTests
             var duplicate = await Sut.Handle(new CreditCurrencyCommand(10, "u1", 100));
             Assert.False(duplicate);
             Assert.Equal(150, economic.CurrentMoney);
-            logs.Verify(l => l.AddAsync(It.Is<CurrencyCreditLog>(c => c.ID == "10" && c.Amount == 100 && c.PlayerInstanceID == "p1")), Times.Once);
+            logs.Verify(l => l.AddAsync(It.Is<CurrencyCreditLog>(c => c.ID == "u1_10" && c.Amount == 100 && c.PlayerInstanceID == "p1")), Times.Once);
             w.Events.Verify(e => e.Publish(It.IsAny<IEvent>()), Times.Once);
             snapshots.Verify(r => r.UpdateManyAsync(It.IsAny<IEnumerable<EntitySnapshot>>()), Times.Once);
         }
@@ -78,10 +78,21 @@ namespace GameUnitTests
         [Fact]
         public async Task UTCID02_N_DuplicateTransaction_ReturnsTrueWithoutCredit()
         {
-            logs.Setup(l => l.GetByIdAsync("10")).ReturnsAsync(new CurrencyCreditLog { ID = "10" });
+            logs.Setup(l => l.GetByIdAsync("u1_10")).ReturnsAsync(new CurrencyCreditLog { ID = "u1_10" });
             Assert.True(await Sut.Handle(new CreditCurrencyCommand(10, "u1", 100)));
             Assert.Equal(50, economic.CurrentMoney);
             snapshots.Verify(r => r.UpdateManyAsync(It.IsAny<IEnumerable<EntitySnapshot>>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task UTCID02b_N_SameTransactionNumberOtherUser_StillCredits()
+        {
+            // Old log from another account (or the pre-fix key format) reusing transaction number 10
+            logs.Setup(l => l.GetByIdAsync("other-user_10")).ReturnsAsync(new CurrencyCreditLog { ID = "other-user_10" });
+            logs.Setup(l => l.GetByIdAsync("10")).ReturnsAsync(new CurrencyCreditLog { ID = "10" });
+
+            Assert.False(await Sut.Handle(new CreditCurrencyCommand(10, "u1", 100)));
+            Assert.Equal(150, economic.CurrentMoney);
         }
 
         [Fact]

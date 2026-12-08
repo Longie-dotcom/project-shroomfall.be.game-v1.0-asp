@@ -57,7 +57,9 @@ namespace Application.Feature.Payment.Handler
 
             // Ignore repeated calls for the same transaction
             var logRepo = nonRelational.GetRepository<ICurrencyCreditLogRepository>();
-            var logId = command.TransactionID.ToString();
+            // Transaction IDs are management auto-increment numbers that restart when its database is reset,
+            // so the user is part of the key: a reused number on another account must not count as a duplicate
+            var logId = $"{command.UserID}_{command.TransactionID}";
             var existingLog = await logRepo.GetByIdAsync(logId);
             if (existingLog != null)
             {
