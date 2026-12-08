@@ -83,7 +83,7 @@ namespace Application.Service.EntityService
                     transform.RoomSpatialID,
                     transform.LayerZ,
                     center,
-                    projectile.Direction,
+                    Vector2.Zero,
                     entity.GetComponent<TriggeredEffectInstance>()?.SourceEntityID ?? entity.ID));
 
             return true;
