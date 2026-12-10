@@ -481,6 +481,11 @@ namespace Application.Service.MetaService
                     ApplicationCode.ItemServiceCode.PlaceableMissingTransform,
                     $"Entity {entity.ID} missing TransformInstance when placing object.");
 
+            // Objects can only be placed in the owner's own personal room
+            var ownership = entity.GetComponent<OwnershipInstance>();
+            if (ownership == null || transform.RoomSpatialID != ownership.PersonalRoomID)
+                return false;
+
             var spawnContext = new WorldEntityCreateContext(
                 Guid.NewGuid().ToString(),
                 config.EntityDefinitionID,
