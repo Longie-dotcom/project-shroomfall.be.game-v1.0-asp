@@ -56,6 +56,7 @@ namespace Application.Configuration
             services.AddScoped<IHandler<CraftItemCommand>, CraftItemHandler>();
             services.AddScoped<IHandler<ChatCommand>, ChatHandler>();
             services.AddScoped<IHandler<DropItemCommand>, DropItemHandler>();
+            services.AddScoped<IHandler<DestroyWorldObjectCommand>, DestroyWorldObjectHandler>();
             services.AddScoped<IHandler<EnterHubCommand, SaveGameDTO>, EnterHubHandler>();
             services.AddScoped<IHandler<FetchChatsCommand, List<ChatDTO>>, FetchChatsHandler>();
             services.AddScoped<IHandler<FetchNotificationsCommand, List<NotificationDTO>>, FetchNotificationsHandler>();

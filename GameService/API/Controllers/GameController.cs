@@ -99,6 +99,20 @@ namespace API.Controllers
         }
 
         [Authorize]
+        [HttpPost("destroy-world-object/{entityInstanceId}")]
+        public async Task<IActionResult> DestroyWorldObject(
+            [FromRoute] string entityInstanceId)
+        {
+            var (userId, googleId, role) = ClaimReader.GetIdentity(User);
+
+            await dispatcher.Send<DestroyWorldObjectCommand>(
+                new DestroyWorldObjectCommand(userId, entityInstanceId)
+            );
+
+            return NoContent();
+        }
+
+        [Authorize]
         [HttpPost("enter-hub/{hubRoomSpatialId}")]
         public async Task<IActionResult> EnterHub(
             [FromRoute] string hubRoomSpatialId)
