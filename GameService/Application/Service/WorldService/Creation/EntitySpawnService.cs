@@ -256,6 +256,45 @@ namespace Application.Service.WorldService.Creation
                     room.DefinitionID);
             }
 
+            Activate(entity, transform, context);
+        }
+
+        /// <summary>
+        /// Spawns a player-placed object only if its footprint is free (no blocking tile, no other placed
+        /// object and no blocking entity). Returns false and spawns nothing otherwise.
+        /// </summary>
+        public bool TrySpawnPlaced(
+            WorldEntityCreateContext context)
+        {
+            var entity = entityInstanceFactory.Create(context);
+
+            var transform = entity.GetComponent<TransformInstance>();
+            if (transform == null)
+                throw new InternalException(
+                    ApplicationCode.EntitySpawnServiceCode.ActivateTransformMissing,
+                    $"Cannot activate entity {entity.ID} without a Transform component.");
+
+            var collision = entity.GetComponent<CollisionInstance>();
+            if (collision != null && !collisionService.IsPlacementFree(new CollisionBody(
+                    entity.ID,
+                    transform.RoomSpatialID,
+                    transform.Position,
+                    collision.CollisionOffset,
+                    transform.LayerZ,
+                    collision.CollisionShape,
+                    collision.Layer,
+                    collision.Mask)))
+                return false;
+
+            Activate(entity, transform, context);
+            return true;
+        }
+
+        private void Activate(
+            EntityInstance entity,
+            TransformInstance transform,
+            WorldEntityCreateContext context)
+        {
             // Inject into spatial partitioning and engine ticks
             worldContext.AddEntity(entity);
 

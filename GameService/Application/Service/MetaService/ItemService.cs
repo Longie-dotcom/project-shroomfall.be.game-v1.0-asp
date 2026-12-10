@@ -46,6 +46,8 @@ namespace Application.Service.MetaService
     public class ItemService : ITickService
     {
         #region Attributes
+        private const float PLACEMENT_GRID_SIZE = 0.5f;
+
         private readonly WorldContext worldContext;
         private readonly ICacheProvider cacheProvider;
         private readonly EntitySpawnService entitySpawnService;
@@ -367,7 +369,9 @@ namespace Application.Service.MetaService
                     if (requiresEnergy && !HasEnoughEnergy(entity))
                         return;
 
-                    ExecuteManifestation(entity, action.Item, action.ItemDef, action.TargetVector!);
+                    // Nothing happened (e.g. placement spot taken): charge no energy and keep the item
+                    if (!ExecuteManifestation(entity, action.Item, action.ItemDef, action.TargetVector!))
+                        return;
 
                     if (requiresEnergy)
                         characteristicService.ConsumeItemUsageEnergy(entity, Constraint.ITEM_ENERGY_USAGE_CONSUME);
@@ -379,7 +383,7 @@ namespace Application.Service.MetaService
         #endregion
 
         #region Private Manifestation Steps (World Changes)
-        private void ExecuteManifestation(
+        private bool ExecuteManifestation(
             EntityInstance entity,
             ItemInstance item,
             ItemDefinitionDTO itemDef,
@@ -397,7 +401,7 @@ namespace Application.Service.MetaService
                 case ItemCategory.Placeable:
                     if (itemDef.PlaceableConfig != null)
                     {
-                        ExecutePlaceable(entity, itemDef.PlaceableConfig, targetVector);
+                        return ExecutePlaceable(entity, itemDef.PlaceableConfig, targetVector);
                     }
                     break;
 
@@ -425,6 +429,8 @@ namespace Application.Service.MetaService
                 case ItemCategory.Material:
                     break;
             }
+
+            return true;
         }
 
         private void ExecuteEquippable(
@@ -464,7 +470,7 @@ namespace Application.Service.MetaService
                 RemoveItemEffects(entity, unequippedItem);
         }
 
-        private void ExecutePlaceable(
+        private bool ExecutePlaceable(
             EntityInstance entity,
             PlaceableConfigDTO config,
             Vector2 targetVector)
@@ -480,10 +486,19 @@ namespace Application.Service.MetaService
                 config.EntityDefinitionID,
                 transform.RoomSpatialID,
                 transform.LayerZ,
-                targetVector
+                SnapToPlacementGrid(targetVector)
             );
 
-            entitySpawnService.Spawn(spawnContext);
+            return entitySpawnService.TrySpawnPlaced(spawnContext);
+        }
+
+        // Placed objects always land on the half-tile grid (0.5, 1, 1.5, ...) on both axes
+        private static Vector2 SnapToPlacementGrid(
+            Vector2 position)
+        {
+            return new Vector2(
+                MathF.Round(position.X / PLACEMENT_GRID_SIZE) * PLACEMENT_GRID_SIZE,
+                MathF.Round(position.Y / PLACEMENT_GRID_SIZE) * PLACEMENT_GRID_SIZE);
         }
 
         private void ExecuteRanged(

@@ -61,6 +61,8 @@ namespace Application.Service.EntityService
     public class CollisionService
     {
         #region Attributes
+        private const float PLACEMENT_EDGE_TOLERANCE = 0.01f;
+
         private readonly ICacheProvider cacheProvider;
         private readonly WorldContext worldContext;
         #endregion
@@ -335,6 +337,55 @@ namespace Application.Service.EntityService
 
                         if (IsCollidingWithEntityInstance(self, effectivePos, entity)) return false;
                     }
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Placement check: the footprint must sit on walkable tiles and must not overlap another
+        /// placed object (same collision layer, blocking or not) or any blocking entity.
+        /// Edges that only touch are allowed, so objects can sit side by side.
+        /// </summary>
+        public bool IsPlacementFree(
+            CollisionBody self)
+        {
+            var room = worldContext.GetRoom(self.RoomSpatialID);
+            if (room == null)
+                return false;
+
+            // Shrink a box footprint slightly: BoxShape.Intersects counts touching edges as overlap
+            var shape = self.CollisionShape is BoxShape box
+                ? new BoxShape(box.Width - PLACEMENT_EDGE_TOLERANCE, box.Height - PLACEMENT_EDGE_TOLERANCE, box.IsBlocking)
+                : self.CollisionShape;
+
+            Vector2 effectivePos = new Vector2(self.Position.X + self.Offset.X, self.Position.Y + self.Offset.Y);
+            Span<(int x, int y)> buffer = stackalloc (int, int)[256];
+            int count = shape.ComputeCells(effectivePos, buffer);
+
+            for (int i = 0; i < count; i++)
+            {
+                var (cellX, cellY) = buffer[i];
+
+                var cell = cacheProvider.Room.GetTopCell(room.DefinitionID, cellX, cellY);
+                if (cell == null || cell.Type != CellType.Walkable) return false;
+
+                foreach (var entity in room.Query(cellX, cellY, self.LayerZ))
+                {
+                    if (entity.ID == self.EntityInstanceID) continue;
+
+                    var collision = entity.GetComponent<CollisionInstance>();
+                    var transform = entity.GetComponent<TransformInstance>();
+                    if (collision == null || transform == null) continue;
+
+                    if (!collision.IsBlocking && !shape.IsBlocking && collision.Layer != self.Layer) continue;
+
+                    Vector2 otherPos = new Vector2(
+                        transform.Position.X + collision.CollisionOffset.X,
+                        transform.Position.Y + collision.CollisionOffset.Y);
+
+                    if (shape.Intersects(effectivePos, collision.CollisionShape, otherPos)) return false;
                 }
             }
 
