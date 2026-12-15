@@ -1,4 +1,4 @@
-using Application.Feature.Admin.Command;
+﻿using Application.Feature.Admin.Command;
 using Application.Feature.Admin.Handler;
 using Application.Feature.Game.Command;
 using Application.Feature.Game.Handler;
@@ -186,7 +186,7 @@ namespace GameUnitTests
             itemCache.Setup(c => c.Get(id)).Returns(new ItemDefinitionDTO
             {
                 Id = id,
-                TradingConfig = price == null ? null : new TradingConfigDTO { NPCSellerID = "npc-merchant", Price = price.Value },
+                TradingConfig = price == null ? null : new TradingConfigDTO { Price = price.Value },
                 RequiredMaterials = recipe.Select(r => new RequiredMaterialDTO { MaterialItemDefinitionID = r.mat, Quantity = r.qty }).ToList()
             });
         }
@@ -350,6 +350,101 @@ namespace GameUnitTests
         public async Task UTCID06_A_NoSession_ThrowsUnauthorized()
         {
             await Assert.ThrowsAsync<Unauthorized>(() => Craft("red-stew", "ghost"));
+        }
+    }
+
+    // Splitting one unit off a stack spawns it into the world: only the single-item and refusal paths are unit-tested
+    public class UC45_UpgradeItem : ItemTestBase
+    {
+        private UpgradeItemHandler Sut => new(w.Context, w.Sessions.Object, items);
+        private Task Upgrade(string itemId, string user = "u1") => Sut.Handle(new UpgradeItemCommand(user, new UpgradeItemDTO { ItemInstanceID = itemId }));
+
+        private void DefineUpgradable(string id, int price, params (string mat, int qty)[] materials)
+            => DefineUpgradable(id, price, null, materials);
+
+        private void DefineUpgradable(string id, int price, int? maxDurability, params (string mat, int qty)[] materials)
+        {
+            itemCache.Setup(c => c.Get(id)).Returns(new ItemDefinitionDTO
+            {
+                Id = id,
+                MaxDurability = maxDurability,
+                UpgradeConfig = new UpgradeConfigDTO
+                {
+                    Steps = { new UpgradeStepDTO
+                    {
+                        From = ItemQuality.Low,
+                        Price = price,
+                        Materials = materials.Select(m => new RequiredMaterialDTO { MaterialItemDefinitionID = m.mat, Quantity = m.qty }).ToList()
+                    } }
+                }
+            });
+        }
+
+        [Fact]
+        public async Task UTCID01_N_SingleItem_RaisesQualityAndPays()
+        {
+            DefineUpgradable("bow", 100, ("ore", 2));
+            var bow = Give("bow", 1);
+            var ore = Give("ore", 3);
+            await Upgrade(bow.ID);
+            Assert.Equal(ItemQuality.Medium, bow.Quality);
+            Assert.Equal(400, wallet.CurrentMoney);
+            Assert.Equal(1, ore.Amount);
+        }
+
+        [Fact]
+        public async Task UTCID01b_N_WornItem_RepairedToFullDurability()
+        {
+            DefineUpgradable("bow", 0, 10);
+            var bow = new ItemInstance(Guid.NewGuid().ToString(), "bow", 1, ItemQuality.Low, 3);
+            inventory.Items.Add(bow);
+            await Upgrade(bow.ID);
+            Assert.Equal(10, bow.Durability);
+        }
+
+        [Fact]
+        public async Task UTCID02_B_NotEnoughMoney_ConsumesNothing()
+        {
+            DefineUpgradable("bow", 600, ("ore", 1));
+            var bow = Give("bow", 1);
+            var ore = Give("ore", 1);
+            await Assert.ThrowsAsync<BadRequest>(() => Upgrade(bow.ID));
+            Assert.Equal(ItemQuality.Low, bow.Quality);
+            Assert.Equal(1, ore.Amount);
+            Assert.Equal(500, wallet.CurrentMoney);
+        }
+
+        [Fact]
+        public async Task UTCID03_B_NotEnoughMaterials_KeepsMoney()
+        {
+            DefineUpgradable("bow", 100, ("ore", 2));
+            var bow = Give("bow", 1);
+            Give("ore", 1);
+            await Assert.ThrowsAsync<BadRequest>(() => Upgrade(bow.ID));
+            Assert.Equal(500, wallet.CurrentMoney);
+        }
+
+        [Fact]
+        public async Task UTCID04_A_NoStepForQuality_ThrowsBadRequest()
+        {
+            DefineUpgradable("bow", 100);
+            var bow = Give("bow", 1);
+            bow.SetQuality(ItemQuality.High);
+            await Assert.ThrowsAsync<BadRequest>(() => Upgrade(bow.ID));
+        }
+
+        [Fact]
+        public async Task UTCID05_A_Equipped_ThrowsBadRequest()
+        {
+            DefineUpgradable("helmet", 0);
+            var helmet = Give("helmet", 1, EquipmentSlot.Head);
+            await Assert.ThrowsAsync<BadRequest>(() => Upgrade(helmet.ID));
+        }
+
+        [Fact]
+        public async Task UTCID06_A_UnknownItem_ThrowsNotFound()
+        {
+            await Assert.ThrowsAsync<NotFound>(() => Upgrade("no-such-item"));
         }
     }
 

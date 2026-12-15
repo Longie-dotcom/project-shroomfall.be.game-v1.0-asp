@@ -69,6 +69,18 @@ namespace Domain.Runtime.MetaDomain
             return Durability.Value <= 0;
         }
 
+        public void SetDurability(
+            int? durability)
+        {
+            Durability = durability;
+        }
+
+        public void SetQuality(
+            ItemQuality quality)
+        {
+            Quality = quality;
+        }
+
         public void SetEquippedState(
             EquipmentSlot? slot)
         {

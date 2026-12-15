@@ -59,7 +59,7 @@ namespace Application.Service.MetaService
             //--------------------------------------------------------
             // Scale by Effect
             //--------------------------------------------------------
-            float rawDamage = ResolveRawDelta(offensivePower, effect);
+            float rawDamage = ResolveRawDelta(offensivePower, effectContext);
 
             //--------------------------------------------------------
             // Resistance / Penetration
@@ -176,7 +176,7 @@ namespace Application.Service.MetaService
 
             var (config, _, maxHealth) = healthAttribute.Value;
 
-            float healAmount = ResolveRawDelta(0f, effect);
+            float healAmount = ResolveRawDelta(0f, effectContext);
             float previous = characteristic.GetVital(AttributeType.Health);
             float current = Math.Clamp(previous + healAmount, config.Min, maxHealth);
 
@@ -212,7 +212,7 @@ namespace Application.Service.MetaService
 
             var (config, _, maxEnergy) = energyAttribute.Value;
 
-            float consumeAmount = ResolveRawDelta(0f, effect);
+            float consumeAmount = ResolveRawDelta(0f, effectContext);
             float previous = characteristic.GetVital(AttributeType.Energy);
             float current = Math.Clamp(previous - consumeAmount, config.Min, maxEnergy);
 
@@ -246,7 +246,7 @@ namespace Application.Service.MetaService
 
             var (config, _, maxEnergy) = energyAttribute.Value;
 
-            float restoreAmount = ResolveRawDelta(0f, effect);
+            float restoreAmount = ResolveRawDelta(0f, effectContext);
             float previous = characteristic.GetVital(AttributeType.Energy);
             float current = Math.Clamp(previous + restoreAmount, config.Min, maxEnergy);
 
@@ -297,14 +297,18 @@ namespace Application.Service.MetaService
         #endregion
 
         #region Helpers
-        private float ResolveRawDelta(float baseValue, EffectDefinitionDTO effect)
+        private float ResolveRawDelta(float baseValue, EffectContext effectContext)
         {
-            return effect.Type switch
+            var effect = effectContext.Effect;
+            float delta = effect.Type switch
             {
                 EffectType.Flat => baseValue + effect.Value,
                 EffectType.Percentage => baseValue * (1 + effect.Value),
                 _ => baseValue
             };
+
+            // Item quality scales the whole hit/heal, not just the effect's bonus part
+            return delta * effectContext.Multiplier;
         }
 
         private static AttributeType GetPowerType(AttributeType damageType) => damageType switch

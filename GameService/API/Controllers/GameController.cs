@@ -57,6 +57,20 @@ namespace API.Controllers
         }
 
         [Authorize]
+        [HttpPost("upgrade-item")]
+        public async Task<IActionResult> UpgradeItem(
+            [FromBody] UpgradeItemDTO dto)
+        {
+            var (userId, googleId, role) = ClaimReader.GetIdentity(User);
+
+            await dispatcher.Send<UpgradeItemCommand>(
+                new UpgradeItemCommand(userId, dto)
+            );
+
+            return NoContent();
+        }
+
+        [Authorize]
         [HttpPost("buy-item")]
         public async Task<IActionResult> BuyItem(
             [FromBody] BuyItemDTO dto)

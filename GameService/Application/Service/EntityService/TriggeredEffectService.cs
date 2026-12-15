@@ -71,7 +71,8 @@ namespace Application.Service.EntityService
                 {
                     Source = source,
                     Target = targetEntity,
-                    Effect = effect
+                    Effect = effect,
+                    Multiplier = triggeredEffect.Multiplier
                 });
             }
         }

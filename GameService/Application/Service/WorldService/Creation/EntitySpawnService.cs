@@ -45,6 +45,7 @@ namespace Application.Service.WorldService.Creation
     {
         public Vector2 Direction { get; }
         public string SourceEntityID { get; }
+        public float Multiplier { get; init; } = 1f; // item quality of the weapon that fired it
 
         public ProjectileEntityCreateContext(
             string instanceId,

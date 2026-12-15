@@ -77,6 +77,7 @@ namespace Application.Service.WorldService.Factory
                             Target = entity,
                             Source = null,
                             Effect = effectDef,
+                            Multiplier = Contract.Constraint.QualityMultiplier(equippedItem.Quality),
                         });
                     }
                 }
@@ -150,6 +151,7 @@ namespace Application.Service.WorldService.Factory
 
             // Set direction
             entity.GetComponent<ProjectileInstance>()!.Direction = projectileContext.Direction;
+            entity.GetComponent<TriggeredEffectInstance>()!.Multiplier = projectileContext.Multiplier;
         }
 
         private void ConstructWorldObject(

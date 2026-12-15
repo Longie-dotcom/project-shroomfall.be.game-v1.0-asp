@@ -8,6 +8,7 @@ namespace Domain.Runtime.MetaDomain
         public required EntityInstance Target { get; init; }
         public EntityInstance? Source { get; init; } // null mean effect belong to target (self consume)
         public required EffectDefinitionDTO Effect { get; init; }
+        public float Multiplier { get; init; } = 1f; // item quality scaling; 1 for everything not applied by an item
     }
 
     public class EffectInstance

@@ -178,15 +178,6 @@ namespace Application.Service.EntityService
             }
         }
 
-        /// <summary>
-        /// Exp to go from level to level + 1.
-        /// </summary>
-        public static float ExperienceToNextLevel(
-            int level)
-        {
-            return Constraint.EXPERIENCE_BASE * MathF.Pow(level, Constraint.EXPERIENCE_EXPONENT);
-        }
-
         // A player earns the target's exp reward in proportion to the health they took: reward * damage / full health
         private void GrantDamageExperience(
             EntityInstance source,
@@ -215,7 +206,7 @@ namespace Application.Service.EntityService
             GrantExperience(source, ai.ExperienceReward * dealt / fullHealth);
         }
 
-        public void GrantExperience(
+        private void GrantExperience(
             EntityInstance player,
             float points)
         {
@@ -223,7 +214,7 @@ namespace Application.Service.EntityService
             if (characteristic == null || points <= 0f)
                 return;
 
-            int gained = characteristic.AddExperience(points, ExperienceToNextLevel);
+            int gained = characteristic.AddExperience(points);
             if (gained > 0)
             {
                 // New level: recalculate stats (publishes the characteristic sync) and refill every vital
@@ -267,16 +258,16 @@ namespace Application.Service.EntityService
             CharacteristicInstance characteristic,
             EffectContainerInstance effectContainer)
         {
-            var activeEffectsByAttribute = new Dictionary<AttributeType, List<EffectDefinitionDTO>>();
+            var activeEffectsByAttribute = new Dictionary<AttributeType, List<EffectContext>>();
             foreach (var activeEffect in effectContainer.TrackingEffects)
             {
                 var effectDef = activeEffect.Context.Effect;
                 if (!activeEffectsByAttribute.TryGetValue(effectDef.AttributeType, out var list))
                 {
-                    list = new List<EffectDefinitionDTO>();
+                    list = new List<EffectContext>();
                     activeEffectsByAttribute[effectDef.AttributeType] = list;
                 }
-                list.Add(effectDef);
+                list.Add(activeEffect.Context);
             }
 
             var allAttrs = AttributeDefinitions.AllList();
@@ -302,10 +293,10 @@ namespace Application.Service.EntityService
                 {
                     foreach (var effect in matchingEffects)
                     {
-                        switch (effect?.Type)
+                        switch (effect?.Effect.Type)
                         {
-                            case EffectType.Flat: flat += effect.Value; break;
-                            case EffectType.Percentage: percent += effect.Value; break;
+                            case EffectType.Flat: flat += effect.Effect.Value * effect.Multiplier; break;
+                            case EffectType.Percentage: percent += effect.Effect.Value * effect.Multiplier; break;
                         }
                     }
                 }

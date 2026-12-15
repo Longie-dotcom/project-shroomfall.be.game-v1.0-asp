@@ -10,6 +10,7 @@ namespace Domain.Runtime.EntityDomain.Component
         #region Properties
         public List<string> EffectDefinitionIDs { get; }
         public string SourceEntityID { get; }
+        public float Multiplier { get; set; } = 1f;
         #endregion
 
         public TriggeredEffectInstance(

@@ -29,14 +29,13 @@ namespace Domain.Runtime.EntityDomain.Component
 
         #region Methods
         public int AddExperience(
-            float points,
-            Func<int, float> pointsToNext)
+            float points)
         {
             int startLevel = CurrentLevel;
             while (points > 0f)
             {
                 int level = CurrentLevel;
-                float need = pointsToNext(level);
+                float need = Constraint.EXPERIENCE_BASE * MathF.Pow(level, Constraint.EXPERIENCE_EXPONENT);
                 float toNext = (level + 1 - Experience) * need;
                 if (points < toNext)
                 {

@@ -197,39 +197,11 @@ namespace Application.Service.MetaService
                     ApplicationCode.ItemServiceCode.CraftMissingInventory,
                     $"Entity {entity.ID} missing InventoryInstance when crafting.");
 
-            // 1. Validate every material first so nothing is consumed on a failed craft (equipped items don't count)
-            foreach (var material in itemDef.RequiredMaterials)
-            {
-                int owned = inventory.Items
-                    .Where(i => i.DefinitionID == material.MaterialItemDefinitionID && !i.IsEquipped())
-                    .Sum(i => i.Amount);
+            // 1. Validate every material first so nothing is consumed on a failed craft
+            EnsureMaterials(entity, inventory, itemDef.RequiredMaterials, ApplicationCode.ItemServiceCode.CraftNotEnoughMaterials);
 
-                if (owned < material.Quantity)
-                    throw new BadRequest(
-                        ApplicationCode.ItemServiceCode.CraftNotEnoughMaterials,
-                        $"Entity {entity.ID} needs {material.Quantity} of {material.MaterialItemDefinitionID}, has {owned}.");
-            }
-
-            // 2. Consume materials, one unit at a time across stacks
-            foreach (var material in itemDef.RequiredMaterials)
-            {
-                int remaining = material.Quantity;
-                var stacks = inventory.Items
-                    .Where(i => i.DefinitionID == material.MaterialItemDefinitionID && !i.IsEquipped())
-                    .ToList();
-
-                foreach (var stack in stacks)
-                {
-                    while (remaining > 0 && stack.Amount > 0)
-                    {
-                        inventoryService.DeductItem(entity, stack);
-                        remaining--;
-                    }
-
-                    if (remaining == 0)
-                        break;
-                }
-            }
+            // 2. Consume materials
+            ConsumeMaterials(entity, inventory, itemDef.RequiredMaterials);
 
             // 3. Drop the crafted item at the entity's position
             var crafted = new ItemInstance(
@@ -246,6 +218,87 @@ namespace Application.Service.MetaService
                     transform.LayerZ,
                     transform.Position,
                     crafted));
+        }
+        #endregion
+
+        #region Upgrading
+        public void Upgrade(
+            EntityInstance entity,
+            string itemInstanceId)
+        {
+            var inventory = entity.GetComponent<InventoryInstance>()
+                ?? throw new InternalException(
+                    ApplicationCode.ItemServiceCode.UpgradeMissingInventory,
+                    $"Entity {entity.ID} missing InventoryInstance when upgrading.");
+
+            var item = inventory.Items.FirstOrDefault(i => i.ID == itemInstanceId)
+                ?? throw new NotFound(
+                    ApplicationCode.ItemServiceCode.UpgradeItemNotFound,
+                    $"Entity {entity.ID} has no item {itemInstanceId}.");
+
+            // Equipped effects were applied at the old quality; upgrading in place would leave them stale
+            if (item.IsEquipped())
+                throw new BadRequest(
+                    ApplicationCode.ItemServiceCode.UpgradeItemEquipped,
+                    $"Item {itemInstanceId} is equipped and can't be upgraded.");
+
+            var itemDef = cacheProvider.Item.Get(item.DefinitionID);
+            var step = itemDef?.UpgradeConfig?.Steps
+                .FirstOrDefault(s => s.From == item.Quality)
+                ?? throw new BadRequest(
+                    ApplicationCode.ItemServiceCode.UpgradeItemNotUpgradable,
+                    $"Item {item.DefinitionID} has no upgrade from {item.Quality}.");
+
+            var economic = GetEconomic(entity);
+
+            // Validate everything before consuming anything
+            if (economic.CurrentMoney < step.Price)
+                throw new BadRequest(
+                    ApplicationCode.ItemServiceCode.UpgradeNotEnoughMoney,
+                    $"Entity {entity.ID} needs {step.Price}, has {economic.CurrentMoney}.");
+
+            EnsureMaterials(entity, inventory, step.Materials, ApplicationCode.ItemServiceCode.UpgradeNotEnoughMaterials);
+
+            var transform = entity.GetComponent<TransformInstance>();
+            if (item.Amount > 1 && transform == null)
+                throw new InternalException(
+                    ApplicationCode.ItemServiceCode.UpgradeMissingTransform,
+                    $"Entity {entity.ID} missing TransformInstance when upgrading from a stack.");
+
+            ConsumeMaterials(entity, inventory, step.Materials);
+            economic.TrySpendMoney(step.Price);
+            eventBus.Publish(new EconomicUpdatedEvent(entity.ID, economic.CurrentMoney));
+
+            var nextQuality = (ItemQuality)((int)item.Quality + 1);
+
+            // Upgrading also repairs: durability goes back to full (stays null for items without durability)
+            var fullDurability = itemDef!.MaxDurability;
+
+            if (item.Amount == 1)
+            {
+                item.SetQuality(nextQuality);
+                item.SetDurability(fullDurability);
+                eventBus.Publish(new InventoryItemChangedEvent(entity.ID, item, ItemInventorySyncEvent.Updated));
+                return;
+            }
+
+            // Stacks only hold one quality: split one unit off and drop it at the entity's position, same as crafting
+            inventoryService.DeductItem(entity, item);
+
+            var upgraded = new ItemInstance(
+                Guid.NewGuid().ToString(),
+                item.DefinitionID,
+                1,
+                nextQuality,
+                fullDurability);
+
+            entitySpawnService.Spawn(
+                new WorldItemCreateContext(
+                    Guid.NewGuid().ToString(),
+                    transform!.RoomSpatialID,
+                    transform.LayerZ,
+                    transform.Position,
+                    upgraded));
         }
         #endregion
 
@@ -287,9 +340,6 @@ namespace Application.Service.MetaService
                     bought));
         }
 
-        /// <summary>
-        /// Sells one unit of the given inventory stack.
-        /// </summary>
         public void Sell(
             EntityInstance entity,
             string itemInstanceId)
@@ -319,38 +369,9 @@ namespace Application.Service.MetaService
             economic.AddMoney((int)MathF.Floor(itemDef.TradingConfig!.Price * (1f - Constraint.SELL_PRICE_REDUCTION)));
             eventBus.Publish(new EconomicUpdatedEvent(entity.ID, economic.CurrentMoney));
         }
-
-        private ItemDefinitionDTO GetTradableDefinition(
-            string itemDefinitionId)
-        {
-            var itemDef = cacheProvider.Item.Get(itemDefinitionId);
-            if (itemDef == null)
-                throw new NotFound(
-                    ApplicationCode.ItemServiceCode.TradeItemDefinitionNotFound,
-                    $"Item definition {itemDefinitionId} not found.");
-
-            if (itemDef.TradingConfig == null)
-                throw new BadRequest(
-                    ApplicationCode.ItemServiceCode.TradeItemNotTradable,
-                    $"Item definition {itemDefinitionId} has no trading config.");
-
-            return itemDef;
-        }
-
-        private static EconomicInstance GetEconomic(
-            EntityInstance entity)
-        {
-            return entity.GetComponent<EconomicInstance>()
-                ?? throw new InternalException(
-                    ApplicationCode.ItemServiceCode.TradeMissingEconomic,
-                    $"Entity {entity.ID} missing EconomicInstance when trading.");
-        }
         #endregion
 
         #region Core Pipeline
-        /// <summary>
-        /// Orchestrates the decoupled Manifestation and Cost logic.
-        /// </summary>
         public void Execute(
             EntityInstance entity,
             ItemUsageActionContext action)
@@ -365,6 +386,9 @@ namespace Application.Service.MetaService
                     break;
 
                 case ItemUsageAction.Use:
+                    if (!CanUseItemType(entity, action.ItemDef.Type))
+                        return;
+
                     bool requiresEnergy = RequiresEnergy(action.ItemDef.Category);
                     if (requiresEnergy && !HasEnoughEnergy(entity))
                         return;
@@ -379,6 +403,15 @@ namespace Application.Service.MetaService
                     DeductCost(entity, action.Item, action.ItemDef);
                     break;
             }
+        }
+
+        // Player class restriction: an empty AllowedItemTypes list allows every type
+        private bool CanUseItemType(
+            EntityInstance entity,
+            ItemType type)
+        {
+            var allowed = cacheProvider.Inventory.GetByEntity(entity.DefinitionID)?.AllowedItemTypes;
+            return allowed == null || allowed.Count == 0 || allowed.Contains(type);
         }
         #endregion
 
@@ -408,21 +441,21 @@ namespace Application.Service.MetaService
                 case ItemCategory.Ranged:
                     if (itemDef.RangedConfig != null)
                     {
-                        ExecuteRanged(entity, itemDef.RangedConfig, targetVector);
+                        ExecuteRanged(entity, itemDef.RangedConfig, targetVector, Constraint.QualityMultiplier(item.Quality));
                     }
                     break;
 
                 case ItemCategory.Melee:
                     if (itemDef.MeleeConfig != null)
                     {
-                        ExecuteMelee(entity, itemDef.MeleeConfig, targetVector);
+                        ExecuteMelee(entity, itemDef.MeleeConfig, targetVector, Constraint.QualityMultiplier(item.Quality));
                     }
                     break;
 
                 case ItemCategory.Consumable:
                     if (itemDef.ConsumableConfig != null)
                     {
-                        ExecuteConsumable(entity, itemDef.ConsumableConfig);
+                        ExecuteConsumable(entity, itemDef.ConsumableConfig, Constraint.QualityMultiplier(item.Quality));
                     }
                     break;
 
@@ -457,6 +490,7 @@ namespace Application.Service.MetaService
                     Target = entity,
                     Source = null,
                     Effect = effectDef,
+                    Multiplier = Constraint.QualityMultiplier(item.Quality),
                 });
             }
         }
@@ -509,7 +543,8 @@ namespace Application.Service.MetaService
         private void ExecuteRanged(
             EntityInstance entity,
             RangedConfigDTO config,
-            Vector2 targetVector)
+            Vector2 targetVector,
+            float multiplier)
         {
             var transform = entity.GetComponent<TransformInstance>();
             if (transform == null)
@@ -527,7 +562,10 @@ namespace Application.Service.MetaService
                 projectileSpawnPos,
                 finalDirection,
                 entity.ID
-            );
+            )
+            {
+                Multiplier = multiplier
+            };
 
             entitySpawnService.Spawn(spawnContext);
         }
@@ -535,7 +573,8 @@ namespace Application.Service.MetaService
         private void ExecuteMelee(
             EntityInstance entity,
             MeleeConfigDTO config,
-            Vector2 targetVector)
+            Vector2 targetVector,
+            float multiplier)
         {
             var transform = entity.GetComponent<TransformInstance>();
             if (transform == null)
@@ -553,14 +592,18 @@ namespace Application.Service.MetaService
                 projectileSpawnPos,
                 finalDirection,
                 entity.ID
-            );
+            )
+            {
+                Multiplier = multiplier
+            };
 
             entitySpawnService.Spawn(spawnContext);
         }
 
         private void ExecuteConsumable(
             EntityInstance entity,
-            ConsumableConfigDTO config)
+            ConsumableConfigDTO config,
+            float multiplier)
         {
             foreach (var effectId in config.EffectDefinitionIDs)
             {
@@ -573,6 +616,7 @@ namespace Application.Service.MetaService
                     Target = entity,
                     Source = null,
                     Effect = effectDef,
+                    Multiplier = multiplier,
                 });
             }
         }
@@ -688,6 +732,77 @@ namespace Application.Service.MetaService
                 return false;
 
             return characteristic.GetVital(AttributeType.Energy) >= Constraint.ITEM_ENERGY_USAGE_CONSUME;
+        }
+
+        private static void EnsureMaterials(
+            EntityInstance entity,
+            InventoryInstance inventory,
+            List<RequiredMaterialDTO> materials,
+            string notEnoughCode)
+        {
+            foreach (var material in materials)
+            {
+                int owned = inventory.Items
+                    .Where(i => i.DefinitionID == material.MaterialItemDefinitionID && !i.IsEquipped())
+                    .Sum(i => i.Amount);
+
+                if (owned < material.Quantity)
+                    throw new BadRequest(
+                        notEnoughCode,
+                        $"Entity {entity.ID} needs {material.Quantity} of {material.MaterialItemDefinitionID}, has {owned}.");
+            }
+        }
+
+        private void ConsumeMaterials(
+            EntityInstance entity,
+            InventoryInstance inventory,
+            List<RequiredMaterialDTO> materials)
+        {
+            foreach (var material in materials)
+            {
+                int remaining = material.Quantity;
+                var stacks = inventory.Items
+                    .Where(i => i.DefinitionID == material.MaterialItemDefinitionID && !i.IsEquipped())
+                    .ToList();
+
+                foreach (var stack in stacks)
+                {
+                    while (remaining > 0 && stack.Amount > 0)
+                    {
+                        inventoryService.DeductItem(entity, stack);
+                        remaining--;
+                    }
+
+                    if (remaining == 0)
+                        break;
+                }
+            }
+        }
+
+        private ItemDefinitionDTO GetTradableDefinition(
+            string itemDefinitionId)
+        {
+            var itemDef = cacheProvider.Item.Get(itemDefinitionId);
+            if (itemDef == null)
+                throw new NotFound(
+                    ApplicationCode.ItemServiceCode.TradeItemDefinitionNotFound,
+                    $"Item definition {itemDefinitionId} not found.");
+
+            if (itemDef.TradingConfig == null)
+                throw new BadRequest(
+                    ApplicationCode.ItemServiceCode.TradeItemNotTradable,
+                    $"Item definition {itemDefinitionId} has no trading config.");
+
+            return itemDef;
+        }
+
+        private static EconomicInstance GetEconomic(
+            EntityInstance entity)
+        {
+            return entity.GetComponent<EconomicInstance>()
+                ?? throw new InternalException(
+                    ApplicationCode.ItemServiceCode.TradeMissingEconomic,
+                    $"Entity {entity.ID} missing EconomicInstance when trading.");
         }
         #endregion
     }

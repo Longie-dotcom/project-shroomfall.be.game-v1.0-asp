@@ -84,7 +84,11 @@ namespace Application.Service.EntityService
                     transform.LayerZ,
                     center,
                     Vector2.Zero,
-                    entity.GetComponent<TriggeredEffectInstance>()?.SourceEntityID ?? entity.ID));
+                    entity.GetComponent<TriggeredEffectInstance>()?.SourceEntityID ?? entity.ID)
+                {
+                    // Impact spawns (explosions) hit as hard as the weapon that fired the projectile
+                    Multiplier = entity.GetComponent<TriggeredEffectInstance>()?.Multiplier ?? 1f
+                });
 
             return true;
         }
