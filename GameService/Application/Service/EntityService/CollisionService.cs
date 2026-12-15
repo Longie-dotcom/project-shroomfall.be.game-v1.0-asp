@@ -203,7 +203,7 @@ namespace Application.Service.EntityService
                 }
 
                 var tileCell = cacheProvider.Room.GetTopCell(roomSpatial.DefinitionID, cell.x, cell.y);
-                if (tileCell != null && tileCell.Type != CellType.Walkable) isBlocked = true;
+                if (tileCell != null && tileCell.Type == CellType.NonWalkable) isBlocked = true;
             }
 
             return isBlocked;
@@ -313,7 +313,7 @@ namespace Application.Service.EntityService
                 var (cellX, cellY) = buffer[i];
 
                 var cell = cacheProvider.Room.GetTopCell(roomDefinitionId, cellX, cellY);
-                if (cell != null && cell.Type != CellType.Walkable) return false;
+                if (cell != null && cell.Type == CellType.NonWalkable) return false;
 
                 // For existed room - direct query on the object instead of worldContext
                 if (existedRoom != null)
@@ -369,7 +369,7 @@ namespace Application.Service.EntityService
                 var (cellX, cellY) = buffer[i];
 
                 var cell = cacheProvider.Room.GetTopCell(room.DefinitionID, cellX, cellY);
-                if (cell == null || cell.Type != CellType.Walkable) return false;
+                if (cell == null || cell.Type == CellType.NonWalkable) return false;
 
                 foreach (var entity in room.Query(cellX, cellY, self.LayerZ))
                 {

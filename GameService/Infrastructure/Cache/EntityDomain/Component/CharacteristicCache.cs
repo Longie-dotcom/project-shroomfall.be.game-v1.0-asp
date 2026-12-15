@@ -12,6 +12,7 @@ namespace Infrastructure.Cache.EntityDomain.Component
         private Dictionary<Guid, CharacteristicDefinitionDTO> byId = new();
         private Dictionary<string, CharacteristicDefinitionDTO> byEntityId = new();
         private Dictionary<(Guid CharacteristicId, AttributeType Type, int Level), (AttributeValueDTO Attribute, AttributeGrowthValueDTO Growth)> attributeLookup = new();
+        private Dictionary<(Guid CharacteristicId, AttributeType Type), int> maxLevelLookup = new();
         private Dictionary<Guid, string> retiredEntityIds = new();
         #endregion
 
@@ -27,6 +28,7 @@ namespace Infrastructure.Cache.EntityDomain.Component
             var newById = data.ToDictionary(x => x.ID!.Value, x => x);
             var newByEntityId = new Dictionary<string, CharacteristicDefinitionDTO>();
             var newAttributeLookup = new Dictionary<(Guid CharacteristicId, AttributeType Type, int Level), (AttributeValueDTO Attribute, AttributeGrowthValueDTO Growth)>();
+            var newMaxLevelLookup = new Dictionary<(Guid CharacteristicId, AttributeType Type), int>();
 
             foreach (var item in data)
             {
@@ -44,6 +46,9 @@ namespace Infrastructure.Cache.EntityDomain.Component
                     foreach (var growth in attr.AttributeGrowthValues)
                     {
                         newAttributeLookup[(item.ID!.Value, attr.Type, growth.Level)] = (attr, growth);
+                        var maxKey = (item.ID!.Value, attr.Type);
+                        if (!newMaxLevelLookup.TryGetValue(maxKey, out var max) || growth.Level > max)
+                            newMaxLevelLookup[maxKey] = growth.Level;
                     }
                 }
             }
@@ -62,6 +67,7 @@ namespace Infrastructure.Cache.EntityDomain.Component
             byId = newById;
             byEntityId = newByEntityId;
             attributeLookup = newAttributeLookup;
+            maxLevelLookup = newMaxLevelLookup;
             retiredEntityIds = newRetired;
         }
 
@@ -88,14 +94,25 @@ namespace Infrastructure.Cache.EntityDomain.Component
             int level,
             AttributeType type)
         {
-            if (attributeLookup.TryGetValue((characteristicId, type, level), out var value))
+            var value = Lookup(characteristicId, type, level);
+            if (value != null)
                 return value;
 
             // An ID replaced by a newer definition: read the entity's current characteristic instead
             var current = GetRetired(characteristicId);
-            return current != null && attributeLookup.TryGetValue((current.ID!.Value, type, level), out value)
-                ? value
-                : null;
+            return current != null ? Lookup(current.ID!.Value, type, level) : null;
+        }
+
+        // Player level has no cap: past the highest designed level, stats stay at that level
+        private (AttributeValueDTO Attribute, AttributeGrowthValueDTO Growth)? Lookup(
+            Guid characteristicId,
+            AttributeType type,
+            int level)
+        {
+            if (maxLevelLookup.TryGetValue((characteristicId, type), out var max) && level > max)
+                level = max;
+
+            return attributeLookup.TryGetValue((characteristicId, type, level), out var value) ? value : null;
         }
 
         private CharacteristicDefinitionDTO? GetRetired(

@@ -20,6 +20,7 @@ namespace Application.Feature.Game.Handler
         private readonly ISessionManager sessionManager;
         private readonly WorldContext worldContext;
         private readonly RoomMigrationService roomMigrationService;
+        private readonly PartyService partyService;
         #endregion
 
         #region Properties
@@ -29,12 +30,14 @@ namespace Application.Feature.Game.Handler
             IMapper mapper,
             ISessionManager sessionManager,
             WorldContext worldContext,
-            RoomMigrationService roomMigrationService)
+            RoomMigrationService roomMigrationService,
+            PartyService partyService)
         {
             this.mapper = mapper;
             this.sessionManager = sessionManager;
             this.worldContext = worldContext;
             this.roomMigrationService = roomMigrationService;
+            this.partyService = partyService;
         }
 
         #region Methods
@@ -61,6 +64,11 @@ namespace Application.Feature.Game.Handler
                 throw new InternalException(
                     ApplicationCode.GameHandlerCode.BackHomeOwnershipInstanceNotFound,
                     $"Player runtime instance '{playerInstanceId}' has no Ownership Instance.");
+
+            // Leaving a team room mid-run leaves the run and the party for good (the party moves and saves the player)
+            var runExit = await partyService.LeaveRunAsync(command.UserID, ownership.PersonalRoomID, useEntrySpawn: true);
+            if (runExit != null)
+                return BuildSaveGame(player, runExit);
 
             // Migrate player safely using calculated blueprint rules
             var roomInstance = await roomMigrationService.EnterRoomAsync(

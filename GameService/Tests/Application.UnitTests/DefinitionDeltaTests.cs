@@ -24,7 +24,7 @@ namespace GameUnitTests
             new Mock<ITelemetryQueue>().Object,
             new AICache(), new AppearanceCache(), new CollisionCache(), new CharacteristicCache(),
             new InventoryCache(), new LifetimeCache(), new ProjectileCache(), new TriggeredEffectCache(),
-            new EntityCache(), new LocaleCache(), new EffectCache(), new ItemCache(), new RoomCache());
+            new EntityCache(), new LocaleCache(), new EffectCache(), new ItemCache(), new RoomCache(), new RunCache());
 
         private static AIDefinitionDTO AI(string entityId) => new() { ID = Guid.NewGuid(), EntityDefinitionID = entityId };
 
@@ -38,8 +38,40 @@ namespace GameUnitTests
                 Items = new() { new ItemDefinitionDTO { Id = "sword" } },
                 Rooms = new() { new RoomDefinitionDTO { Id = "forest" }, new RoomDefinitionDTO { Id = "cave" } },
                 Cells = new() { new CellDTO { RoomDefinitionID = "forest", X = 0, Y = 0, Z = 0 }, new CellDTO { RoomDefinitionID = "cave", X = 0, Y = 0, Z = 0 } },
-                Locales = new() { new LocaleDTO { Code = "en", IsDefault = true } }
+                Locales = new() { new LocaleDTO { Code = "en", IsDefault = true } },
+                Runs = new() { new RunDefinitionDTO { Id = "woods" } },
+                RunLevels = new() { new RunLevelDTO { RunDefinitionID = "woods", LevelNumber = 1, RoomDefinitionID = "forest" } }
             });
+        }
+
+        [Fact]
+        public async Task Delta_KeepsRunsUnlessFullRuns_ThenReplacesThem()
+        {
+            await LoadVersionOne();
+
+            await cache.ApplyDeltaAsync(new DefinitionDeltaDTO { BaseVersion = 1, Version = 2, ItemIDs = new() { "sword" } });
+            Assert.Equal(1, cache.Run.GetFinalLevel("woods"));
+
+            await cache.ApplyDeltaAsync(new DefinitionDeltaDTO
+            {
+                BaseVersion = 2,
+                Version = 3,
+                FullRuns = true,
+                Changes = new DefinitionCacheDTO
+                {
+                    Runs = new() { new RunDefinitionDTO { Id = "woods" } },
+                    RunLevels = new()
+                    {
+                        new RunLevelDTO { RunDefinitionID = "woods", LevelNumber = 1, RoomDefinitionID = "forest" },
+                        new RunLevelDTO { RunDefinitionID = "woods", LevelNumber = 2, RoomDefinitionID = "cave" },
+                        new RunLevelDTO { RunDefinitionID = "woods", LevelNumber = 2, RoomDefinitionID = "forest" }
+                    }
+                }
+            });
+
+            Assert.Equal(2, cache.Run.GetFinalLevel("woods"));
+            Assert.Equal(new[] { "cave", "forest" }, cache.Run.GetRooms("woods", 2).OrderBy(x => x));
+            Assert.Empty(cache.Run.GetRooms("woods", 3));
         }
 
         [Fact]

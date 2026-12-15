@@ -54,8 +54,10 @@ namespace Application.Configuration
             services.AddScoped<SnapshotPersistence>();
 
             services.AddSingleton<BootstrapService>();
+            services.AddSingleton<PartyService>();
             services.AddSingleton<ResidencyService>();
             services.AddSingleton<RoomMigrationService>();
+            services.AddSingleton<SessionUnloadScheduler>();
             services.AddSingleton<WorldContext>();
 
             return services;

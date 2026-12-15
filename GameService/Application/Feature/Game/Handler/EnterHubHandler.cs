@@ -22,6 +22,7 @@ namespace Application.Feature.Game.Handler
         private readonly ISessionManager sessionManager;
         private readonly WorldContext worldContext;
         private readonly RoomMigrationService roomMigrationService;
+        private readonly PartyService partyService;
         private readonly ICacheProvider cacheProvider;
         #endregion
 
@@ -33,12 +34,14 @@ namespace Application.Feature.Game.Handler
             ISessionManager sessionManager,
             WorldContext worldContext,
             RoomMigrationService roomMigrationService,
+            PartyService partyService,
             ICacheProvider cacheProvider)
         {
             this.mapper = mapper;
             this.sessionManager = sessionManager;
             this.worldContext = worldContext;
             this.roomMigrationService = roomMigrationService;
+            this.partyService = partyService;
             this.cacheProvider = cacheProvider;
         }
 
@@ -65,6 +68,11 @@ namespace Application.Feature.Game.Handler
                 throw new InternalException(
                     ApplicationCode.GameHandlerCode.EnterHubPlayerInstanceNotFound,
                     $"Player runtime instance missing for ID: {playerInstanceId}");
+
+            // Leaving a team room mid-run leaves the run and the party for good (the party moves and saves the player)
+            var runExit = await partyService.LeaveRunAsync(command.UserID, command.HubRoomSpatialID, useEntrySpawn: true);
+            if (runExit != null)
+                return BuildSaveGame(player, runExit);
 
             // Migrate player safely using calculated blueprint rules
             var roomInstance = await roomMigrationService.EnterRoomAsync(

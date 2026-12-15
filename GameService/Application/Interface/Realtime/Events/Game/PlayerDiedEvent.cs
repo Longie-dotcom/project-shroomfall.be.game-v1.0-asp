@@ -1,5 +1,3 @@
-using Application.Interface.Realtime.Events;
-
 namespace Application.Interface.Realtime.Events.Game
 {
     public class PlayerDiedEvent : IEvent

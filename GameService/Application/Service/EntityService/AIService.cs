@@ -1,4 +1,5 @@
-﻿using Application.Service.WorldService;
+﻿using Application.Service.MetaService;
+using Application.Service.WorldService;
 using Application.System.Abstraction;
 using Application.System.Queue;
 using Contract.Common;
@@ -19,6 +20,9 @@ namespace Application.Service.EntityService
 
         private readonly WorldContext worldContext;
         private readonly CollisionService collisionService;
+        #endregion
+
+        #region Properties
         #endregion
 
         public AIService(
@@ -73,8 +77,10 @@ namespace Application.Service.EntityService
             }
         }
 
-        // NEW: Extracted target finding logic so both Idle and Wander can use it
-        private bool TryFindPlayer(EntityInstance entity, AIInstance ai, TransformInstance transform)
+        private bool TryFindPlayer(
+            EntityInstance entity,
+            AIInstance ai, 
+            TransformInstance transform)
         {
             var detectionShape = new CircleShape(ai.AggroRadius, isBlocking: false);
 
@@ -92,6 +98,10 @@ namespace Application.Service.EntityService
 
             foreach (var hit in collision.Entities)
             {
+                // Monsters ignore downed players
+                if (DeathService.IsDowned(hit))
+                    continue;
+
                 ai.TargetEntityId = hit.ID;
                 return true;
             }
@@ -196,7 +206,7 @@ namespace Application.Service.EntityService
 
             var target = worldContext.GetEntity(ai.TargetEntityId);
             var targetTransform = target?.GetComponent<TransformInstance>();
-            if (target == null || targetTransform == null)
+            if (target == null || targetTransform == null || DeathService.IsDowned(target))
             {
                 movement.ClearMovementIntent();
                 ai.TargetEntityId = null;
@@ -239,9 +249,10 @@ namespace Application.Service.EntityService
             }
 
             var target = worldContext.GetEntity(ai.TargetEntityId);
-            if (target == null)
+            if (target == null || DeathService.IsDowned(target))
             {
                 transform.ClearMovementIntent();
+                ai.TargetEntityId = null;
                 ai.AIState = AIState.Idle;
                 return;
             }

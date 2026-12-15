@@ -92,10 +92,19 @@ namespace Application.Service.WorldService.Factory.Component
         private AppearanceInstance CreateAppearance(
             AppearanceSnapshot snapshot)
         {
-            return new AppearanceInstance(
+            var appearance = new AppearanceInstance(
                 Guid.Parse(snapshot.DefinitionID),
                 snapshot.SkinID,
                 snapshot.SkinColor);
+
+            appearance.UpdateLayers(
+                snapshot.HairID,
+                snapshot.ShirtID,
+                snapshot.PantID,
+                snapshot.ShoeID,
+                snapshot.AccessoryID);
+
+            return appearance;
         }
 
         private CollisionInstance CreateCollision(
@@ -126,7 +135,7 @@ namespace Application.Service.WorldService.Factory.Component
 
             var instance = new CharacteristicInstance(
                 def.ID!.Value, 
-                snapshot.CurrentLevel);
+                MathF.Max(snapshot.Experience, snapshot.CurrentLevel)); // old documents have no Experience
 
             // Restore current vitals
             foreach (var vital in snapshot.Vitals)

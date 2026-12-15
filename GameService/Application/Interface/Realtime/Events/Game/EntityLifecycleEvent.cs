@@ -1,5 +1,4 @@
-﻿using Application.Interface.Realtime.Events;
-using Contract.Common;
+﻿using Contract.Common;
 using Domain.Runtime.EntityDomain;
 
 namespace Application.Interface.Realtime.Events.Game

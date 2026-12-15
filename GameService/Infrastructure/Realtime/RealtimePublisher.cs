@@ -6,6 +6,7 @@ using Contract.DTO.Feature.Connection.Response;
 using Contract.DTO.Feature.Design.Response;
 using Contract.DTO.Feature.Game.Command;
 using Contract.DTO.Feature.Game.Response;
+using Contract.DTO.Feature.Party.Response;
 using Contract.DTO.Runtime.EntityDomain.Component;
 using Microsoft.AspNetCore.SignalR;
 
@@ -117,6 +118,42 @@ namespace Infrastructure.Realtime
             return gameHub.Clients
                 .Client(connectionId)
                 .SendAsync(NetworkMethod.OnPlayerRespawned, payload);
+        }
+
+        public Task SendExperienceChanged(
+            string connectionId,
+            ExperienceChangedDTO payload)
+        {
+            return gameHub.Clients
+                .Client(connectionId)
+                .SendAsync(NetworkMethod.OnExperienceChanged, payload);
+        }
+
+        public Task SendPartyUpdated(
+            string connectionId,
+            PartyDTO payload)
+        {
+            return gameHub.Clients
+                .Client(connectionId)
+                .SendAsync(NetworkMethod.OnPartyUpdated, payload);
+        }
+
+        public Task SendPartyRemoved(
+            string connectionId,
+            PartyRemovedDTO payload)
+        {
+            return gameHub.Clients
+                .Client(connectionId)
+                .SendAsync(NetworkMethod.OnPartyRemoved, payload);
+        }
+
+        public Task SendPartyRoomChanged(
+            string connectionId,
+            SaveGameDTO payload)
+        {
+            return gameHub.Clients
+                .Client(connectionId)
+                .SendAsync(NetworkMethod.OnPartyRoomChanged, payload);
         }
 
         public Task SendQuestProgressUpdated(

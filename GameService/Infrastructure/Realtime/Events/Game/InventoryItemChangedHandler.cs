@@ -17,6 +17,9 @@ namespace Infrastructure.Realtime.Events.Game
         private readonly IConnectionManager connectionManager;
         #endregion
 
+        #region Properties
+        #endregion
+
         public InventoryItemChangedHandler(
             IMapper mapper,
             IRealtimePublisher publisher,

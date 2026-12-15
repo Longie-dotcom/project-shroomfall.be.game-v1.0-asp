@@ -1,13 +1,17 @@
-﻿using Application.Interface.Realtime.Events;
-using Domain.Runtime.WorldDomain.Spatial;
+﻿using Domain.Runtime.WorldDomain.Spatial;
 
 namespace Application.Interface.Realtime.Events.Admin
 {
     public class RoomSyncChangedEvent : IEvent
     {
+        #region Attributes
+        #endregion
+
+        #region Properties
         public RoomSpatial RoomSpatial { get; }
         public bool IsLoaded { get; }
         public DateTime OccurredAt { get; }
+        #endregion
 
         public RoomSyncChangedEvent(
             RoomSpatial roomSpatial,
@@ -17,5 +21,8 @@ namespace Application.Interface.Realtime.Events.Admin
             IsLoaded = isLoaded;
             OccurredAt = DateTime.UtcNow;
         }
+
+        #region Methods
+        #endregion
     }
 }

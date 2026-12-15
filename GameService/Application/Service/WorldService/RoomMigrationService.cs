@@ -102,6 +102,30 @@ namespace Application.Service.WorldService
             return BuildDTO(roomSnapshot);
         }
 
+        /// <summary>
+        /// A player whose entity never left its room (reconnecting into a team room): keep the position,
+        /// only put the connection back in the room's group.
+        /// </summary>
+        public async Task<RoomInstanceDTO> RejoinRoomAsync(
+            EntityInstance player)
+        {
+            var transform = player.GetComponent<TransformInstance>();
+            if (transform == null)
+                throw new InternalException(
+                    ApplicationCode.RoomMigrationServiceCode.TransformMissing,
+                    $"Entity '{player.ID}' has no TransformInstance.");
+
+            var roomInstance = await residencyService.EnsureRoomLoaded(transform.RoomSpatialID);
+            await residencyService.PlayerJoinRoomAsync(transform.RoomSpatialID, player.ID);
+
+            var ownership = player.GetComponent<OwnershipInstance>();
+            var connectionId = ownership == null ? null : connectionManager.Get(ownership.UserID);
+            if (connectionId != null)
+                await connectionManager.Group(connectionId, transform.RoomSpatialID);
+
+            return BuildDTO(roomInstance);
+        }
+
         public async Task PlayerQuitGame(
             string roomId,
             string userId,

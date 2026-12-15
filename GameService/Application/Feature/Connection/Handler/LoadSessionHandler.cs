@@ -1,7 +1,10 @@
 ﻿using Application.Feature.Abstraction;
 using Application.Feature.Connection.Command;
 using Application.Interface.Realtime.Managers;
+using Application.Service.MetaService;
 using Application.Service.WorldService;
+using Contract;
+using Contract.Enum.MetaDomain.Effect;
 using AutoMapper;
 using Contract.DTO.Feature.Connection.Response;
 using Contract.DTO.Runtime.EntityDomain;
@@ -20,6 +23,8 @@ namespace Application.Feature.Connection.Handler
         private readonly ISessionManager sessionManager;
         private readonly RoomMigrationService roomMigrationService;
         private readonly ResidencyService residencyService;
+        private readonly PartyService partyService;
+        private readonly VitalService vitalService;
         #endregion
 
         #region Properties
@@ -29,12 +34,16 @@ namespace Application.Feature.Connection.Handler
             IMapper mapper,
             ISessionManager sessionManager,
             RoomMigrationService roomMigrationService,
-            ResidencyService residencyService)
+            ResidencyService residencyService,
+            PartyService partyService,
+            VitalService vitalService)
         {
             this.mapper = mapper;
             this.sessionManager = sessionManager;
             this.roomMigrationService = roomMigrationService;
             this.residencyService = residencyService;
+            this.partyService = partyService;
+            this.vitalService = vitalService;
         }
 
         #region Methods
@@ -52,6 +61,24 @@ namespace Application.Feature.Connection.Handler
                 throw new Unauthorized(
                     ApplicationCode.ConnectionHandlerCode.LoadSessionUnauthorizedPlayer,
                     $"Player session is unauthorized");
+
+            // Still in a running party: back into the team room where the entity stayed while offline
+            var runRoomId = partyService.GetRunRoom(command.UserID);
+            if (runRoomId != null)
+            {
+                if (player.GetComponent<TransformInstance>()?.RoomSpatialID != runRoomId)
+                    throw new BadRequest(
+                        ApplicationCode.PartyServiceCode.PlayerAlreadyInRun,
+                        $"User {command.UserID} has another character in a run: rejoin with it or leave the party first.");
+
+                var runRoom = await roomMigrationService.RejoinRoomAsync(player);
+                sessionManager.Add(command.UserID, player.ID);
+                return BuildSaveGame(player, runRoom);
+            }
+
+            // Never stay downed outside a team room (e.g. a save made mid-run before a crash)
+            if (DeathService.IsDowned(player))
+                vitalService.RestoreVitalByRate(player, AttributeType.Health, Constraint.PLAYER_RESPAWN_HEALTH_RATE);
 
             // Migrate player to their Personal Room (Handles spawn points, network groups, etc.)
             var snapshot = await roomMigrationService.EnterRoomAsync(

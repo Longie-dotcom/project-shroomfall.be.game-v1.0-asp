@@ -1,5 +1,4 @@
-﻿using Application.Interface.Realtime.Events;
-using Contract.DTO.Feature.Game.Command;
+﻿using Contract.DTO.Feature.Game.Command;
 
 namespace Application.Interface.Realtime.Events.Game
 {

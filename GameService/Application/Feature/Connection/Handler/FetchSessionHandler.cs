@@ -84,6 +84,11 @@ namespace Application.Feature.Connection.Handler
                     S = appearance.SkinColor.S,
                     V = appearance.SkinColor.V
                 },
+                HairID = appearance.HairID ?? string.Empty,
+                ShirtID = appearance.ShirtID ?? string.Empty,
+                PantID = appearance.PantID ?? string.Empty,
+                ShoeID = appearance.ShoeID ?? string.Empty,
+                AccessoryID = appearance.AccessoryID ?? string.Empty,
             };
         }
 
@@ -101,6 +106,11 @@ namespace Application.Feature.Connection.Handler
                     S = appearance.SkinColor.S,
                     V = appearance.SkinColor.V
                 },
+                HairID = appearance.HairID ?? string.Empty,
+                ShirtID = appearance.ShirtID ?? string.Empty,
+                PantID = appearance.PantID ?? string.Empty,
+                ShoeID = appearance.ShoeID ?? string.Empty,
+                AccessoryID = appearance.AccessoryID ?? string.Empty,
             };
         }
         #endregion

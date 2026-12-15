@@ -5,6 +5,7 @@ using Application.Interface.Realtime.Managers;
 using Application.Interface.Realtime.Events.Game;
 using Application.Service.WorldService;
 using AutoMapper;
+using Contract;
 using Contract.Common;
 using Contract.DTO.Runtime.EntityDomain.Component;
 using Domain.DomainException;
@@ -43,6 +44,13 @@ namespace Application.Feature.Game.Handler
         {
             var dto = command.DTO;
 
+            // Validate layer ids (they come from the client catalog, so only the size is checked)
+            var layers = new[] { dto.HairID, dto.ShirtID, dto.PantID, dto.ShoeID, dto.AccessoryID };
+            if (layers.Any(id => id != null && id.Length > Constraint.MAX_APPEARANCE_LAYER_ID_LENGTH))
+                throw new BadRequest(
+                    ApplicationCode.GameHandlerCode.UpdateAppearanceLayerInvalid,
+                    $"Appearance layer ids must be at most {Constraint.MAX_APPEARANCE_LAYER_ID_LENGTH} characters");
+
             // Validate session existence
             var playerInstanceId = sessionManager.Get(command.UserID);
             if (string.IsNullOrWhiteSpace(playerInstanceId))
@@ -72,10 +80,14 @@ namespace Application.Feature.Game.Handler
                     $"Player instance {playerInstanceId} is missing TransformInstance component");
 
             // Update appearance
-            appearance.UpdateAppearance(
-                dto.SkinID,
-                new HSV(dto.SkinColor.H, dto.SkinColor.S, dto.SkinColor.V)
-            );
+            appearance.UpdateSkinColor(
+                new HSV(dto.SkinColor.H, dto.SkinColor.S, dto.SkinColor.V));
+            appearance.UpdateLayers(
+                dto.HairID?.Trim(),
+                dto.ShirtID?.Trim(),
+                dto.PantID?.Trim(),
+                dto.ShoeID?.Trim(),
+                dto.AccessoryID?.Trim());
 
             // Publish changes
             eventBus.Publish(new EntityAppearanceChangedEvent(

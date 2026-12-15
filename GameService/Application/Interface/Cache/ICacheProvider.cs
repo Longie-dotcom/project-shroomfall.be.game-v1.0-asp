@@ -41,5 +41,6 @@ namespace Application.Interface.Cache
         IItemCache Item { get; }
 
         IRoomCache Room { get; }
+        IRunCache Run { get; }
     }
 }

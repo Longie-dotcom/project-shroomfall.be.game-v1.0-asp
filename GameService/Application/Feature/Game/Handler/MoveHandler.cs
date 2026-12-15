@@ -1,6 +1,7 @@
 ﻿using Application.Feature.Abstraction;
 using Application.Feature.Game.Command;
 using Application.Interface.Realtime.Managers;
+using Application.Service.MetaService;
 using Application.Service.WorldService;
 using Contract.Common;
 using Domain.DomainException;
@@ -53,6 +54,10 @@ namespace Application.Feature.Game.Handler
                 throw new InternalException(
                     ApplicationCode.GameHandlerCode.MoveTransformMissing,
                     $"Player instance {playerInstanceId} is missing TransformInstance component");
+
+            // Downed players wait for a revive: they can look around but not move
+            if (DeathService.IsDowned(player))
+                return;
 
             // Fire intent
             transform.SetMovementIntent(new Vector2(dto.X, dto.Y));

@@ -1,9 +1,13 @@
-﻿using Application.Interface.Realtime.Events;
+﻿using Application.Interface.Cache;
+using Application.Interface.Realtime.Events;
 using Application.Interface.Realtime.Events.Game;
 using Application.Service.EntityService;
+using Application.Service.WorldService;
 using Application.Service.WorldService.Creation;
 using Contract;
+using Contract.Common;
 using Contract.Enum.MetaDomain.Effect;
+using Contract.Enum.WorldDomain;
 using Domain.Runtime.EntityDomain;
 using Domain.Runtime.EntityDomain.Component;
 
@@ -23,6 +27,8 @@ namespace Application.Service.MetaService
         private readonly InventoryService inventoryService;
         private readonly VitalService vitalService;
         private readonly EntitySpawnService entitySpawnService;
+        private readonly ICacheProvider cacheProvider;
+        private readonly WorldContext worldContext;
         #endregion
 
         #region Properties
@@ -32,15 +38,79 @@ namespace Application.Service.MetaService
             IEventBus eventBus,
             InventoryService inventoryService,
             VitalService vitalService,
-            EntitySpawnService entitySpawnService)
+            EntitySpawnService entitySpawnService,
+            ICacheProvider cacheProvider,
+            WorldContext worldContext)
         {
             this.eventBus = eventBus;
             this.inventoryService = inventoryService;
             this.vitalService = vitalService;
             this.entitySpawnService = entitySpawnService;
+            this.cacheProvider = cacheProvider;
+            this.worldContext = worldContext;
         }
 
         #region Methods
+        /// <summary>
+        /// A player at 0 health. Outside team rooms this lasts until the death is applied in the same tick;
+        /// in a team room the player stays downed until revived, carried to the next level, or the team wipes.
+        /// Downed players are ignored by monsters, take no vital changes, and cannot move or use items.
+        /// </summary>
+        public static bool IsDowned(
+            EntityInstance entity)
+        {
+            if (entity.GetComponent<OwnershipInstance>() == null)
+                return false;
+
+            var characteristic = entity.GetComponent<CharacteristicInstance>();
+            return characteristic != null && characteristic.GetVital(AttributeType.Health) <= 0f;
+        }
+
+        public bool IsInTeamRoom(
+            EntityInstance entity)
+        {
+            var transform = entity.GetComponent<TransformInstance>();
+            var room = transform == null ? null : worldContext.GetRoom(transform.RoomSpatialID);
+            return room != null && cacheProvider.Room.Get(room.DefinitionID)?.Type == RoomType.TeamSpace;
+        }
+
+        /// <summary>
+        /// Takes money and random items. dropInWorld = false deletes the items (a wiped team room is destroyed with them).
+        /// </summary>
+        public void ApplyPenalty(
+            EntityInstance player,
+            bool dropInWorld)
+        {
+            // Lose money
+            var economic = player.GetComponent<EconomicInstance>();
+            if (economic != null)
+            {
+                int lost = (int)MathF.Floor(economic.CurrentMoney * Constraint.PLAYER_DEATH_MONEY_LOSS_RATE);
+                if (lost > 0 && economic.TrySpendMoney(lost))
+                    eventBus.Publish(new EconomicUpdatedEvent(player.ID, economic.CurrentMoney));
+            }
+
+            // Drop random items where the player died
+            var transform = player.GetComponent<TransformInstance>();
+            if (transform != null && player.GetComponent<InventoryInstance>() != null)
+            {
+                var drops = inventoryService.DropRandomItems(player, Constraint.PLAYER_DEATH_DROP_ITEM_COUNT);
+                if (!dropInWorld)
+                    return;
+
+                foreach (var item in drops)
+                {
+                    entitySpawnService.Spawn(
+                        new WorldItemCreateContext(
+                            Guid.NewGuid().ToString(),
+                            transform.RoomSpatialID,
+                            transform.LayerZ,
+                            transform.Position,
+                            item));
+                }
+            }
+        }
+
         public DeathOutcome CheckDeath(
             EntityInstance entity,
             AttributeType vital,
@@ -76,31 +146,14 @@ namespace Application.Service.MetaService
             if (characteristic != null && characteristic.GetVital(AttributeType.Health) > 0f)
                 return;
 
-            // Lose money
-            var economic = player.GetComponent<EconomicInstance>();
-            if (economic != null)
+            // Team room: stay downed and wait for a revive; PartyService applies the penalty only if the team wipes
+            if (IsInTeamRoom(player))
             {
-                int lost = (int)MathF.Floor(economic.CurrentMoney * Constraint.PLAYER_DEATH_MONEY_LOSS_RATE);
-                if (lost > 0 && economic.TrySpendMoney(lost))
-                    eventBus.Publish(new EconomicUpdatedEvent(player.ID, economic.CurrentMoney));
+                player.GetComponent<TransformInstance>()?.SetMovementIntent(new Vector2(0, 0));
+                return;
             }
 
-            // Drop random items where the player died
-            var transform = player.GetComponent<TransformInstance>();
-            if (transform != null && player.GetComponent<InventoryInstance>() != null)
-            {
-                var drops = inventoryService.DropRandomItems(player, Constraint.PLAYER_DEATH_DROP_ITEM_COUNT);
-                foreach (var item in drops)
-                {
-                    entitySpawnService.Spawn(
-                        new WorldItemCreateContext(
-                            Guid.NewGuid().ToString(),
-                            transform.RoomSpatialID,
-                            transform.LayerZ,
-                            transform.Position,
-                            item));
-                }
-            }
+            ApplyPenalty(player, dropInWorld: true);
 
             // Restore health
             vitalService.RestoreVitalByRate(player, AttributeType.Health, Constraint.PLAYER_RESPAWN_HEALTH_RATE);

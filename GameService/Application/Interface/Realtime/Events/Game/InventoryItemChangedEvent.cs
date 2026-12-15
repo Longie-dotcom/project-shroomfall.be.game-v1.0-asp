@@ -1,5 +1,4 @@
-﻿using Application.Interface.Realtime.Events;
-using Contract.Enum.MetaDomain.Item;
+﻿using Contract.Enum.MetaDomain.Item;
 using Domain.Runtime.MetaDomain;
 
 namespace Application.Interface.Realtime.Events.Game

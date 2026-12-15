@@ -1,6 +1,7 @@
 ﻿using Application.Feature.Abstraction;
 using Application.Feature.Game.Command;
 using Application.Interface.Realtime.Managers;
+using Application.Service.MetaService;
 using Application.Service.WorldService;
 using Contract.Common;
 using Domain.DomainException;
@@ -53,6 +54,9 @@ namespace Application.Feature.Game.Handler
                 throw new InternalException(
                     ApplicationCode.GameHandlerCode.UseItemActionComponentMissing,
                     $"Player instance {playerInstanceId} is missing ActionInstance component");
+
+            if (DeathService.IsDowned(player))
+                return;
 
             // Fire intent
             actionState.SetItemUseIntent(

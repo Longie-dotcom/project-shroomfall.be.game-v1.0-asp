@@ -14,19 +14,42 @@ namespace Domain.Runtime.EntityDomain.Component
         #endregion
 
         #region Properties
-        public int CurrentLevel { get; private set; }
+        public float Experience { get; private set; }
+        public int CurrentLevel => (int)Experience;
         #endregion
 
         public CharacteristicInstance(
             Guid definitionId,
-            int level) : base(definitionId)
+            float experience) : base(definitionId)
         {
-            CurrentLevel = level;
+            Experience = experience;
             vitals = new Dictionary<AttributeType, float>();
             cores = new Dictionary<AttributeType, float>();
         }
 
         #region Methods
+        public int AddExperience(
+            float points,
+            Func<int, float> pointsToNext)
+        {
+            int startLevel = CurrentLevel;
+            while (points > 0f)
+            {
+                int level = CurrentLevel;
+                float need = pointsToNext(level);
+                float toNext = (level + 1 - Experience) * need;
+                if (points < toNext)
+                {
+                    // Never round up into the next level: that would grant a level-up the points did not pay for
+                    Experience = MathF.Min(Experience + points / need, MathF.BitDecrement(level + 1f));
+                    break;
+                }
+                points -= toNext;
+                Experience = level + 1;
+            }
+            return CurrentLevel - startLevel;
+        }
+
         public IReadOnlyDictionary<AttributeType, float> GetVitals()
         {
             return vitals;

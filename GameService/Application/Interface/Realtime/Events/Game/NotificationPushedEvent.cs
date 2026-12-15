@@ -1,4 +1,3 @@
-using Application.Interface.Realtime.Events;
 using Contract.DTO.Feature.Admin.Command;
 
 namespace Application.Interface.Realtime.Events.Game

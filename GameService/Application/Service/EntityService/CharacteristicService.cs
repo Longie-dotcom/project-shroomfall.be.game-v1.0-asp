@@ -125,6 +125,10 @@ namespace Application.Service.EntityService
             var effectDef = effectContext.Effect;
             var source = effectContext.Source;
 
+            // A downed player is neither hurt nor healed: only a teammate's revive brings them back
+            if (DeathService.IsDowned(target))
+                return;
+
             (VitalChangedRecord? targetRecord, VitalChangedRecord? sourceRecord) result = (null, null);
 
             // Dispatch to the proper vital resolver based on the semantic Category
@@ -149,6 +153,9 @@ namespace Application.Service.EntityService
                     break;
             }
 
+            if (attribute.Category == AttributeCategory.OffensiveHealth && result.targetRecord != null && source != null)
+                GrantDamageExperience(source, target, result.targetRecord);
+
             // Queue valid records into the Command buffer cycle
             if (result.targetRecord != null)
             {
@@ -169,6 +176,73 @@ namespace Application.Service.EntityService
 
                 PublishVitalChange(result.sourceRecord, sourceTransform);
             }
+        }
+
+        /// <summary>
+        /// Exp to go from level to level + 1.
+        /// </summary>
+        public static float ExperienceToNextLevel(
+            int level)
+        {
+            return Constraint.EXPERIENCE_BASE * MathF.Pow(level, Constraint.EXPERIENCE_EXPONENT);
+        }
+
+        // A player earns the target's exp reward in proportion to the health they took: reward * damage / full health
+        private void GrantDamageExperience(
+            EntityInstance source,
+            EntityInstance target,
+            VitalChangedRecord record)
+        {
+            // Overkill is not counted: health stops at its minimum, so previous - current is only the damage that landed
+            float dealt = record.PreviousValue - record.CurrentValue;
+            if (dealt <= 0f || source.GetComponent<OwnershipInstance>() == null || DeathService.IsDowned(source))
+                return;
+
+            var ai = cacheProvider.AI.GetByEntity(target.DefinitionID);
+            if (ai == null || ai.ExperienceReward <= 0f)
+                return;
+
+            var targetCharacteristic = target.GetComponent<CharacteristicInstance>();
+            var health = targetCharacteristic == null ? null : GetScaledAttribute(targetCharacteristic, AttributeType.Health);
+            if (health == null)
+                return;
+
+            var (config, value) = health.Value;
+            float fullHealth = Math.Clamp(value, config.Min, config.Max); // what InitializeVitals spawns it with
+            if (fullHealth <= 0f)
+                return;
+
+            GrantExperience(source, ai.ExperienceReward * dealt / fullHealth);
+        }
+
+        public void GrantExperience(
+            EntityInstance player,
+            float points)
+        {
+            var characteristic = player.GetComponent<CharacteristicInstance>();
+            if (characteristic == null || points <= 0f)
+                return;
+
+            int gained = characteristic.AddExperience(points, ExperienceToNextLevel);
+            if (gained > 0)
+            {
+                // New level: recalculate stats (publishes the characteristic sync) and refill every vital
+                ApplyCore(player);
+                InitializeVitals(player);
+
+                var transform = player.GetComponent<TransformInstance>();
+                if (transform != null)
+                {
+                    foreach (var (type, value) in characteristic.GetVitals())
+                        eventBus.Publish(new EntityVitalChangedEvent(player.ID, transform.RoomSpatialID, type, value, VitalChangeReason.Heal));
+                }
+            }
+
+            eventBus.Publish(new ExperienceChangedEvent(
+                player.ID,
+                characteristic.Experience,
+                characteristic.CurrentLevel,
+                gained > 0));
         }
 
         private void ApplyCore(

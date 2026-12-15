@@ -38,6 +38,7 @@ namespace Infrastructure.Configuration
 
             // GAME HANDLER
             services.AddSingleton<IEventHandler, EconomicUpdatedHandler>();
+            services.AddSingleton<IEventHandler, ExperienceChangedHandler>();
             services.AddSingleton<IEventHandler, EntityActedHandler>();
             services.AddSingleton<IEventHandler, EntityAppearanceChangedHandler>();
             services.AddSingleton<IEventHandler, EntityOwnershipChangedHandler>();
@@ -50,6 +51,9 @@ namespace Infrastructure.Configuration
             services.AddSingleton<IEventHandler, PlayerCharacteristicSyncHandler>();
             services.AddSingleton<IEventHandler, PlayerEffectSyncHandler>();
             services.AddSingleton<IEventHandler, PlayerDiedHandler>();
+            services.AddSingleton<IEventHandler, PartyUpdatedHandler>();
+            services.AddSingleton<IEventHandler, PartyRemovedHandler>();
+            services.AddSingleton<IEventHandler, PartyRoomChangedHandler>();
             services.AddSingleton<IEventHandler, QuestProgressUpdatedHandler>();
 
             // EVENT BUS

@@ -20,6 +20,9 @@ namespace Infrastructure.Realtime.Events.Game
         private readonly RoomMigrationService roomMigrationService;
         #endregion
 
+        #region Properties
+        #endregion
+
         public PlayerDiedHandler(
             IMapper mapper,
             IRealtimePublisher publisher,

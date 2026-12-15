@@ -312,7 +312,8 @@ namespace Application.Service.WorldService
 
                 foreach (var node in nodes.Values)
                 {
-                    if (node.Lifecycle == RoomLifecyclePolicy.Permanent)
+                    // Ephemeral rooms (team rooms) are never saved: their owner destroys them with DestroyRoom
+                    if (node.Lifecycle is RoomLifecyclePolicy.Permanent or RoomLifecyclePolicy.Ephemeral)
                         continue;
 
                     if (node.State == RoomResidencyState.Hot)
@@ -347,6 +348,40 @@ namespace Application.Service.WorldService
                     ApplicationCode.ResidencyServiceCode.StateHeartbeatReport,
                     $"Residency performance update. Active clusters tracked -> Hot: {hotCount} | Warm: {warmCount} | Cold: {coldCount} (Total Tracked Rooms: {nodes.Count})",
                     TelemetrySeverity.Info);
+            }
+        }
+
+        /// <summary>
+        /// Drops a room and every entity in it from RAM without saving. Move the players out first:
+        /// any player still inside is removed from the world with it.
+        /// </summary>
+        public async Task DestroyRoom(
+            string roomSpatialId)
+        {
+            var roomLock = GetRoomLock(roomSpatialId);
+            await roomLock.WaitAsync();
+            try
+            {
+                if (!nodes.TryRemove(roomSpatialId, out var node))
+                    return;
+
+                var roomInstance = worldContext.Unload(roomSpatialId);
+                if (roomInstance == null)
+                    return;
+
+                eventBus.Publish(new RoomSyncChangedEvent(
+                    roomInstance.Room,
+                    false));
+
+                eventBus.Publish(new RoomStateChangedEvent(
+                    roomSpatialId,
+                    node.State.ToString(),
+                    RoomResidencyState.Cold.ToString()));
+            }
+            finally
+            {
+                roomLock.Release();
+                roomLocks.TryRemove(roomSpatialId, out _);
             }
         }
 

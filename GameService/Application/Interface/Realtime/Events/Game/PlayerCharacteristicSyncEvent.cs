@@ -1,5 +1,4 @@
-﻿using Application.Interface.Realtime.Events;
-using Domain.Runtime.EntityDomain.Component;
+﻿using Domain.Runtime.EntityDomain.Component;
 
 namespace Application.Interface.Realtime.Events.Game
 {

@@ -14,6 +14,9 @@ namespace Infrastructure.Realtime.Events.Game
         private readonly IConnectionManager connectionManager;
         #endregion
 
+        #region Properties
+        #endregion
+
         public EconomicUpdatedHandler(
             IRealtimePublisher publisher,
             ISessionManager sessionManager,

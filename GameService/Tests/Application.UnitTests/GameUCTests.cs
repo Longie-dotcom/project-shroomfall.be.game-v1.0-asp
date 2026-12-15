@@ -102,21 +102,47 @@ namespace GameUnitTests
             mapper.Setup(m => m.Map<AppearanceInstanceDTO>(It.IsAny<object>())).Returns(new AppearanceInstanceDTO());
         }
 
-        private Task Update(string skin, string user = "u1") => Sut.Handle(new UpdateAppearanceCommand(user, new UpdatePlayerAppearanceDTO { SkinID = skin, SkinColor = new HSV(0.5f, 0.4f, 0.9f) }));
+        private Task Update(string user = "u1") => Sut.Handle(new UpdateAppearanceCommand(user, new UpdatePlayerAppearanceDTO { SkinColor = new HSV(0.5f, 0.4f, 0.9f) }));
 
         [Fact]
-        public async Task UTCID01_N_NewSkinAndColor_UpdatesAndBroadcasts()
+        public async Task UTCID01_N_NewColor_KeepsDefaultSkinAndBroadcasts()
         {
-            await Update("skin-red-cap");
-            Assert.Equal("skin-red-cap", appearance.SkinID);
+            await Update();
+            Assert.Equal("skin-default", appearance.SkinID);
             Assert.Equal(0.5f, appearance.SkinColor.H);
             w.Events.Verify(e => e.Publish(It.IsAny<IEvent>()), Times.Once);
         }
 
         [Fact]
+        public async Task UTCID05_N_Layers_AreStoredAndEmptyMeansNone()
+        {
+            await Sut.Handle(new UpdateAppearanceCommand("u1", new UpdatePlayerAppearanceDTO
+            {
+                SkinColor = new HSV(0, 0, 1),
+                HairID = " hair-bob ", ShirtID = "shirt-red", PantID = null!, ShoeID = "", AccessoryID = "hat-cap"
+            }));
+            Assert.Equal("hair-bob", appearance.HairID);
+            Assert.Equal("shirt-red", appearance.ShirtID);
+            Assert.Equal("", appearance.PantID);
+            Assert.Equal("", appearance.ShoeID);
+            Assert.Equal("hat-cap", appearance.AccessoryID);
+        }
+
+        [Fact]
+        public async Task UTCID06_A_LayerIdTooLong_ThrowsBadRequest()
+        {
+            await Assert.ThrowsAsync<BadRequest>(() => Sut.Handle(new UpdateAppearanceCommand("u1", new UpdatePlayerAppearanceDTO
+            {
+                ShirtID = new string('x', Contract.Constraint.MAX_APPEARANCE_LAYER_ID_LENGTH + 1)
+            })));
+            Assert.Equal("", appearance.ShirtID);
+            w.Events.Verify(e => e.Publish(It.IsAny<IEvent>()), Times.Never);
+        }
+
+        [Fact]
         public async Task UTCID02_A_NoSession_ThrowsUnauthorized()
         {
-            await Assert.ThrowsAsync<Unauthorized>(() => Update("skin-red-cap", "ghost"));
+            await Assert.ThrowsAsync<Unauthorized>(() => Update("ghost"));
             w.Events.Verify(e => e.Publish(It.IsAny<IEvent>()), Times.Never);
         }
 
@@ -125,14 +151,14 @@ namespace GameUnitTests
         {
             w.Sessions.Setup(s => s.Get("u2")).Returns("p2");
             w.Query.Setup(q => q.GetEntity("p2")).Returns(new EntityInstance("p2", "player-def"));
-            await Assert.ThrowsAsync<InternalException>(() => Update("skin-red-cap", "u2"));
+            await Assert.ThrowsAsync<InternalException>(() => Update("u2"));
         }
 
         [Fact]
         public async Task UTCID04_A_SessionWithoutPlayerInstance_ThrowsInternalException()
         {
             w.Sessions.Setup(s => s.Get("u3")).Returns("p-missing");
-            await Assert.ThrowsAsync<InternalException>(() => Update("skin-red-cap", "u3"));
+            await Assert.ThrowsAsync<InternalException>(() => Update("u3"));
         }
     }
 

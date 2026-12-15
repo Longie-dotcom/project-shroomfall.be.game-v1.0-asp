@@ -1,6 +1,4 @@
-﻿using Application.Interface.Realtime.Events;
-
-namespace Application.Interface.Realtime.Events.Design
+﻿namespace Application.Interface.Realtime.Events.Design
 {
     public class DefinitionUpdatedEvent : IEvent
     {

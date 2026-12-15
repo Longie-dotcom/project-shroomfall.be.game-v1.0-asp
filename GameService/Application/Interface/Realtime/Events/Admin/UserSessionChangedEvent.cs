@@ -1,6 +1,4 @@
-﻿using Application.Interface.Realtime.Events;
-
-namespace Application.Interface.Realtime.Events.Admin
+﻿namespace Application.Interface.Realtime.Events.Admin
 {
     public class UserSessionChangedEvent : IEvent
     {

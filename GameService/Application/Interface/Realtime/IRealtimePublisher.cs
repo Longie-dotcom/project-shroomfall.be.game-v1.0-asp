@@ -4,6 +4,7 @@ using Contract.DTO.Feature.Connection.Response;
 using Contract.DTO.Feature.Design.Response;
 using Contract.DTO.Feature.Game.Command;
 using Contract.DTO.Feature.Game.Response;
+using Contract.DTO.Feature.Party.Response;
 using Contract.DTO.Runtime.EntityDomain.Component;
 
 namespace Application.Interface.Realtime
@@ -57,6 +58,25 @@ namespace Application.Interface.Realtime
         Task SendPlayerBanned(
             string connectionId,
             string reason);
+
+        Task SendExperienceChanged(
+            string connectionId,
+            ExperienceChangedDTO payload);
+
+        // ─────────────────────────────
+        // Party
+        // ─────────────────────────────
+        Task SendPartyUpdated(
+            string connectionId,
+            PartyDTO payload);
+
+        Task SendPartyRemoved(
+            string connectionId,
+            PartyRemovedDTO payload);
+
+        Task SendPartyRoomChanged(
+            string connectionId,
+            SaveGameDTO payload);
 
         // ─────────────────────────────
         // Lifecycle (spawn / despawn)

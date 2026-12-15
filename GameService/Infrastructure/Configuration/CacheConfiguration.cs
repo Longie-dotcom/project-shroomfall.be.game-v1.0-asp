@@ -49,6 +49,7 @@ namespace Infrastructure.Configuration
 
             // WORLD CACHE
             services.AddSingleton<IRoomCache, RoomCache>();
+            services.AddSingleton<IRunCache, RunCache>();
 
             return services;
         }

@@ -11,6 +11,13 @@ namespace Domain.Runtime.EntityDomain.Component
         #region Properties
         public string SkinID { get; private set; } = string.Empty;
         public HSV SkinColor { get; private set; } = new HSV();
+
+        // Optional layers drawn over the skin; empty means none
+        public string HairID { get; private set; } = string.Empty;
+        public string ShirtID { get; private set; } = string.Empty;
+        public string PantID { get; private set; } = string.Empty;
+        public string ShoeID { get; private set; } = string.Empty;
+        public string AccessoryID { get; private set; } = string.Empty;
         #endregion
 
         public AppearanceInstance(
@@ -23,12 +30,24 @@ namespace Domain.Runtime.EntityDomain.Component
         }
 
         #region Methods
-        public void UpdateAppearance(
-            string skinId,
+        public void UpdateSkinColor(
             HSV skinColor)
         {
-            SkinID = skinId;
             SkinColor = skinColor;
+        }
+
+        public void UpdateLayers(
+            string? hairId,
+            string? shirtId,
+            string? pantId,
+            string? shoeId,
+            string? accessoryId)
+        {
+            HairID = hairId ?? string.Empty;
+            ShirtID = shirtId ?? string.Empty;
+            PantID = pantId ?? string.Empty;
+            ShoeID = shoeId ?? string.Empty;
+            AccessoryID = accessoryId ?? string.Empty;
         }
         #endregion
     }

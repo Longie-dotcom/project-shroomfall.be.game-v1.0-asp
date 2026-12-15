@@ -13,6 +13,9 @@ namespace Infrastructure.Realtime.Events.Game
         private readonly IConnectionManager connectionManager;
         #endregion
 
+        #region Properties
+        #endregion
+
         public InventoryClearedHandler(
             IRealtimePublisher publisher,
             ISessionManager sessionManager,

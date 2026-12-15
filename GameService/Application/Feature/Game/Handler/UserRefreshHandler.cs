@@ -72,6 +72,8 @@ namespace Application.Feature.Game.Handler
                 Items = cacheProvider.Item.GetAll().ToList(),
                 Entities = entities,
                 Rooms = cacheProvider.Room.GetAll().ToList(),
+                Runs = cacheProvider.Run.GetAll().ToList(),
+                RunLevels = cacheProvider.Run.GetAllLevels().ToList(),
                 Locales = cacheProvider.Locale.GetAll().ToList()
             };
         }

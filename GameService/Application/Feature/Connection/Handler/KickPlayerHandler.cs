@@ -2,6 +2,7 @@
 using Application.Feature.Connection.Command;
 using Application.Interface.Realtime;
 using Application.Interface.Realtime.Managers;
+using Application.Service.WorldService;
 
 namespace Application.Feature.Connection.Handler
 {
@@ -11,6 +12,7 @@ namespace Application.Feature.Connection.Handler
         private readonly IRealtimePublisher publisher;
         private readonly IConnectionManager connectionManager;
         private readonly IHandler<UnloadSessionCommand> unloadSessionHandler;
+        private readonly PartyService partyService;
         #endregion
 
         #region Properties
@@ -19,11 +21,13 @@ namespace Application.Feature.Connection.Handler
         public KickPlayerHandler(
             IRealtimePublisher publisher,
             IConnectionManager connectionManager,
-            IHandler<UnloadSessionCommand> unloadSessionHandler)
+            IHandler<UnloadSessionCommand> unloadSessionHandler,
+            PartyService partyService)
         {
             this.publisher = publisher;
             this.connectionManager = connectionManager;
             this.unloadSessionHandler = unloadSessionHandler;
+            this.partyService = partyService;
         }
 
         #region Methods
@@ -37,6 +41,8 @@ namespace Application.Feature.Connection.Handler
             var connectionId = connectionManager.Get(command.UserID);
             if (connectionId != null)
                 await publisher.SendPlayerBanned(connectionId, command.Reason);
+
+            await partyService.LeaveAsync(command.UserID);
 
             // No-op when the player has no loaded session
             await unloadSessionHandler.Handle(new UnloadSessionCommand(command.UserID));

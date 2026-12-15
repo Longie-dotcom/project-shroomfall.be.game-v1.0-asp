@@ -18,6 +18,7 @@ namespace Application.System.System
         private readonly CharacteristicService characteristicService;
         private readonly ResidencyService residencyService;
         private readonly EntitySpawnService entitySpawnService;
+        private readonly PartyService partyService;
         #endregion
 
         #region Properties
@@ -32,7 +33,8 @@ namespace Application.System.System
             ItemService itemService,
             CharacteristicService characteristicService,
             ResidencyService residencyService,
-            EntitySpawnService entitySpawnService)
+            EntitySpawnService entitySpawnService,
+            PartyService partyService)
         {
             this.effectService = effectService;
             this.aiService = aiService;
@@ -43,6 +45,7 @@ namespace Application.System.System
             this.characteristicService = characteristicService;
             this.residencyService = residencyService;
             this.entitySpawnService = entitySpawnService;
+            this.partyService = partyService;
         }
 
         #region Methods
@@ -60,6 +63,7 @@ namespace Application.System.System
             entitySpawnService.Tick(dt, commandBuffer);
             
             await residencyService.Tick(dt);
+            await partyService.Tick(dt);
         }
         #endregion
     }

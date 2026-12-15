@@ -6,6 +6,8 @@ using Application.Feature.Connection.Command;
 using Application.Feature.Connection.Handler;
 using Application.Feature.Game.Command;
 using Application.Feature.Game.Handler;
+using Application.Feature.Party.Command;
+using Application.Feature.Party.Handler;
 using Application.Feature.Payment.Command;
 using Application.Feature.Payment.Handler;
 using Application.Feature.Quest.Command;
@@ -15,6 +17,7 @@ using Contract.DTO.Feature.Game.Command;
 using Contract.DTO.Abstraction;
 using Contract.DTO.Feature.Connection.Response;
 using Contract.DTO.Feature.Design.Response;
+using Contract.DTO.Feature.Party.Response;
 using Contract.DTO.Runtime.MetaDomain;
 using Contract.DTO.Runtime.WorldDomain;
 using Microsoft.Extensions.DependencyInjection;
@@ -67,6 +70,15 @@ namespace Application.Configuration
             services.AddScoped<IHandler<UpdateOwnershipCommand>, UpdateOwnershipHandler>();
             services.AddScoped<IHandler<UseItemCommand>, UseItemHandler>();
             services.AddScoped<IHandler<UserRefreshCommand, DefinitionSnapshotDTO?>, UserRefreshHandler>();
+
+            // PARTY FEATURE
+            services.AddScoped<IHandler<FetchPartiesCommand, List<PartyDTO>>, FetchPartiesHandler>();
+            services.AddScoped<IHandler<FetchMyPartyCommand, PartyDTO?>, FetchMyPartyHandler>();
+            services.AddScoped<IHandler<CreatePartyCommand, PartyDTO>, CreatePartyHandler>();
+            services.AddScoped<IHandler<JoinPartyCommand, PartyDTO>, JoinPartyHandler>();
+            services.AddScoped<IHandler<LeavePartyCommand>, LeavePartyHandler>();
+            services.AddScoped<IHandler<KickPartyMemberCommand>, KickPartyMemberHandler>();
+            services.AddScoped<IHandler<StartPartyRunCommand>, StartPartyRunHandler>();
 
             // QUEST FEATURE
             services.AddScoped<IHandler<AcceptQuestCommand, QuestInstanceDTO>, AcceptQuestHandler>();

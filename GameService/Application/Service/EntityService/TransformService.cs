@@ -1,5 +1,6 @@
 ﻿using Application.Interface.Realtime.Events;
 using Application.Interface.Realtime.Events.Game;
+using Application.Service.MetaService;
 using Application.Service.WorldService;
 using Application.System.Abstraction;
 using Application.System.Queue;
@@ -57,6 +58,9 @@ namespace Application.Service.EntityService
 
             var collision = entity.GetComponent<CollisionInstance>();
             if (collision == null)
+                return null;
+
+            if (DeathService.IsDowned(entity))
                 return null;
 
             // Handles synchronization for stationary actions (IDLE, SWING, SHOOT, ...).

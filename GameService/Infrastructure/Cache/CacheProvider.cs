@@ -29,6 +29,7 @@ namespace Infrastructure.Cache
         private readonly IEffectCache effectCache;
         private readonly IItemCache itemCache;
         private readonly IRoomCache roomCache;
+        private readonly IRunCache runCache;
 
         // Static because CacheProvider is scoped while the caches it fills are singletons
         private static readonly SemaphoreSlim reloadLock = new(1, 1);
@@ -49,6 +50,7 @@ namespace Infrastructure.Cache
         public IEffectCache Effect => effectCache;
         public IItemCache Item => itemCache;
         public IRoomCache Room => roomCache;
+        public IRunCache Run => runCache;
         public long Version => Interlocked.Read(ref loadedVersion);
         #endregion
 
@@ -67,7 +69,8 @@ namespace Infrastructure.Cache
             ILocaleCache localeCache,
             IEffectCache effectCache,
             IItemCache itemCache,
-            IRoomCache roomCache)
+            IRoomCache roomCache,
+            IRunCache runCache)
         {
             this.telemetryQueue = telemetryQueue;
 
@@ -84,6 +87,7 @@ namespace Infrastructure.Cache
             this.effectCache = effectCache;
             this.itemCache = itemCache;
             this.roomCache = roomCache;
+            this.runCache = runCache;
         }
 
         #region Methods
@@ -107,6 +111,7 @@ namespace Infrastructure.Cache
                 effectCache.Load(dto.Effects);
                 itemCache.Load(dto.Items);
                 roomCache.Load(dto.Rooms, dto.Cells, dto.EntitySpawnRules);
+                runCache.Load(dto.Runs, dto.RunLevels);
                 Interlocked.Exchange(ref loadedVersion, dto.Version);
 
                 telemetryQueue.EnqueueAlert(
@@ -168,6 +173,9 @@ namespace Infrastructure.Cache
 
                 if (delta.FullLocales)
                     localeCache.Load(c.Locales);
+
+                if (delta.FullRuns)
+                    runCache.Load(c.Runs, c.RunLevels);
 
                 Interlocked.Exchange(ref loadedVersion, delta.Version);
                 return DeltaResult.Applied;

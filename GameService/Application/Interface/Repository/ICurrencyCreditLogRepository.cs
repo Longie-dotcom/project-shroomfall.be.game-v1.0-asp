@@ -5,5 +5,6 @@ namespace Application.Interface.Repository
 {
     public interface ICurrencyCreditLogRepository : IGenericRepository<CurrencyCreditLog>, IRepository
     {
+
     }
 }

@@ -14,6 +14,7 @@ namespace Application.Feature.Connection.Handler
         private readonly ISessionManager sessionManager;
         private readonly RoomMigrationService roomMigrationService; 
         private readonly WorldContext worldContext;
+        private readonly PartyService partyService;
         #endregion
 
         #region Properties
@@ -22,17 +23,23 @@ namespace Application.Feature.Connection.Handler
         public UnloadSessionHandler(
             ISessionManager sessionManager,
             RoomMigrationService roomMigrationService,
-            WorldContext worldContext)
+            WorldContext worldContext,
+            PartyService partyService)
         {
             this.sessionManager = sessionManager;
             this.roomMigrationService = roomMigrationService;
             this.worldContext = worldContext;
+            this.partyService = partyService;
         }
 
         #region Methods
         public async Task Handle(
             UnloadSessionCommand command)
         {
+            // In a running party the entity stays in the team room (it can still be hit) so the player can rejoin; the party unloads it when the run ends
+            if (partyService.GetRunRoom(command.UserID) != null)
+                return;
+
             // Resolve live gameplay session first to know which room they are occupying
             var playerInstanceId = sessionManager.Get(command.UserID);
             if (playerInstanceId == null)
