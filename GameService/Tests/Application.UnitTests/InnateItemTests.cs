@@ -29,6 +29,7 @@ namespace GameUnitTests
             {
                 Id = id,
                 Category = category,
+                Cooldown = 2.5f,
                 ConsumableConfig = new ConsumableConfigDTO(),
                 CostConfig = new CostConfigDTO { Method = ItemConsumptionMethod.ConsumeStack },
             });
@@ -50,6 +51,7 @@ namespace GameUnitTests
             Assert.True(cmd.Context.IsInnate);
             Assert.Equal("shroom-spit", cmd.Context.Item.DefinitionID);
             Assert.True(action.IsOnCooldown("shroom-spit"));
+            Assert.Equal(2.5f, action.ActiveCooldowns["shroom-spit"]); // the item's own cooldown, no reduction
             Assert.Empty(inventory.Items);
         }
 

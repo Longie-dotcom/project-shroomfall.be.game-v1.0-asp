@@ -164,7 +164,7 @@ namespace Application.Service.MetaService
                     var cdr = characteristic.GetCore(AttributeType.CooldownReduction); // e.g., 0.20 for 20% reduction
 
                     // Calculate actual duration: e.g., Cooldown * (1 - 0.20)
-                    float modifiedCooldown = Constraint.ITEM_COOLDOWN_VALUE * (1f - cdr);
+                    float modifiedCooldown = itemDef.Cooldown * (1f - cdr);
 
                     actionState.ApplyCooldown(item.ID, MathF.Max(0f, modifiedCooldown));
 
