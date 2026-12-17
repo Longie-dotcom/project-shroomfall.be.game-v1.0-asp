@@ -62,6 +62,9 @@ namespace Application.Feature.Connection.Handler
                     ApplicationCode.ConnectionHandlerCode.LoadSessionUnauthorizedPlayer,
                     $"Player session is unauthorized");
 
+            // First load clears the session's NEW badge
+            ownership.MarkLoaded(DateTime.UtcNow);
+
             // Still in a running party: back into the team room where the entity stayed while offline
             var runRoomId = partyService.GetRunRoom(command.UserID);
             if (runRoomId != null)

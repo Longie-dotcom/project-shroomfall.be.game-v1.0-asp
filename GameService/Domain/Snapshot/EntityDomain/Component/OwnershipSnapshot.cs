@@ -10,5 +10,8 @@ namespace Domain.Snapshot.EntityDomain.Component
         public string Name { get; set; } = string.Empty;
         public DateTime? BirthDate { get; set; }
         public Gender Gender { get; set; }
+        public DateTime? CreatedAt { get; set; }
+        public DateTime? LastLoadedAt { get; set; }
+        public DateTime? LastSavedAt { get; set; }
     }
 }

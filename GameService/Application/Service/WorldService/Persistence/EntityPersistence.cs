@@ -4,6 +4,7 @@ using Application.Service.WorldService.Factory;
 using AutoMapper;
 using Domain.Abstraction;
 using Domain.Runtime.EntityDomain;
+using Domain.Runtime.EntityDomain.Component;
 using Domain.Snapshot.EntityDomain;
 
 namespace Application.Service.WorldService.Persistence
@@ -57,6 +58,11 @@ namespace Application.Service.WorldService.Persistence
 
         public async Task SaveManyAsync(IEnumerable<EntityInstance> entities)
         {
+            // Every save path ends here, so this is the player's "last saved" moment
+            var savedAt = DateTime.UtcNow;
+            foreach (var entity in entities)
+                entity.GetComponent<OwnershipInstance>()?.MarkSaved(savedAt);
+
             var snapshots = entities.Select(e => mapper.Map<EntitySnapshot>(e)).ToList();
             if (snapshots.Count == 0)
                 return;

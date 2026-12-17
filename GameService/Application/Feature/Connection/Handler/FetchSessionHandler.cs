@@ -47,28 +47,47 @@ namespace Application.Feature.Connection.Handler
                 {
                     // STATE: HOT/WARM (Entity is in RAM, DB might be stale)
                     var liveAppearance = liveEntity.GetComponent<AppearanceInstance>();
+                    var liveOwnership = liveEntity.GetComponent<OwnershipInstance>();
 
                     result.Sessions.Add(new ExistedSessionEntryDTO
                     {
                         PlayerInstanceID = liveEntity.ID,
-                        PlayerAppearance = MapAppearanceDTO(liveAppearance)
+                        PlayerAppearance = MapAppearanceDTO(liveAppearance),
+                        PlayerName = liveOwnership?.Name ?? string.Empty,
+                        PlayerDefinitionID = liveEntity.DefinitionID,
+                        CreatedAt = liveOwnership?.CreatedAt,
+                        // Only stamped when written to the database, so this is the real last save
+                        LastSavedAt = liveOwnership?.LastSavedAt,
+                        IsNew = IsNew(liveOwnership?.CreatedAt, liveOwnership?.LastLoadedAt)
                     });
                 }
                 else
                 {
                     // STATE: COLD (Entity is NOT in RAM, DB is perfectly up to date)
                     var coldAppearance = snapshot.GetComponent<AppearanceSnapshot>();
+                    var coldOwnership = snapshot.GetComponent<OwnershipSnapshot>();
 
                     result.Sessions.Add(new ExistedSessionEntryDTO
                     {
                         PlayerInstanceID = snapshot.ID,
-                        PlayerAppearance = MapAppearanceDTO(coldAppearance)
+                        PlayerAppearance = MapAppearanceDTO(coldAppearance),
+                        PlayerName = coldOwnership?.Name ?? string.Empty,
+                        PlayerDefinitionID = snapshot.DefinitionID,
+                        CreatedAt = coldOwnership?.CreatedAt,
+                        LastSavedAt = coldOwnership?.LastSavedAt,
+                        IsNew = IsNew(coldOwnership?.CreatedAt, coldOwnership?.LastLoadedAt)
                     });
                 }
             }
 
             return result;
         }
+
+        // Sessions from before dates were recorded have no CreatedAt and never count as new
+        private static bool IsNew(
+            DateTime? createdAt,
+            DateTime? lastLoadedAt)
+            => createdAt != null && lastLoadedAt == null;
 
         private AppearanceInstanceDTO MapAppearanceDTO(
             AppearanceSnapshot? appearance)

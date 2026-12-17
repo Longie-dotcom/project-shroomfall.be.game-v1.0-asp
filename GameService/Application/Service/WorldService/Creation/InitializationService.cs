@@ -49,15 +49,22 @@ namespace Application.Service.WorldService.Creation
         }
 
         #region Methods
-        public void InitializeRoom(
+        // Returns the spawned player's id (null when no player was spawned)
+        public string? InitializeRoom(
             string roomDefinitionId,
             string roomSpatialId,
             RoomLifecyclePolicy lifecyclePolicy,
-            string? userId = null)
+            string? userId = null,
+            Action<EntityInstance>? configurePlayer = null)
         {
             // Spawn Entities
             var pendingEntities = new List<EntityInstance>();
             var ownerId = SpawnEntities(roomDefinitionId, roomSpatialId, pendingEntities, userId);
+
+            // Runs before the room is registered, because a new persistent room is saved straight away
+            var player = ownerId == null ? null : pendingEntities.FirstOrDefault(e => e.ID == ownerId);
+            if (player != null)
+                configurePlayer?.Invoke(player);
 
             // Create Room
             var room = roomSpatialFactory.Create(roomDefinitionId, roomSpatialId, ownerId);
@@ -66,6 +73,8 @@ namespace Application.Service.WorldService.Creation
             residencyService.RegisterRuntimeRoom(
                 new RoomInstance { Room = room, Entities = pendingEntities },
                 lifecyclePolicy);
+
+            return ownerId;
         }
 
         private string? SpawnEntities(

@@ -17,6 +17,9 @@ namespace Domain.Runtime.EntityDomain.Component
         public string Name { get; private set; }
         public DateTime? BirthDate { get; private set; }
         public Gender Gender { get; private set; }
+        public DateTime? CreatedAt { get; private set; }
+        public DateTime? LastLoadedAt { get; private set; }
+        public DateTime? LastSavedAt { get; private set; }
         #endregion
 
         public OwnershipInstance(
@@ -24,13 +27,19 @@ namespace Domain.Runtime.EntityDomain.Component
             string personalRoomID,
             string name = "",
             DateTime? birthDate = null,
-            Gender gender = Gender.Unspecified) : base(Guid.Empty)
+            Gender gender = Gender.Unspecified,
+            DateTime? createdAt = null,
+            DateTime? lastLoadedAt = null,
+            DateTime? lastSavedAt = null) : base(Guid.Empty)
         {
             UserID = userID;
             PersonalRoomID = personalRoomID;
             Name = name;
             BirthDate = birthDate;
             Gender = gender;
+            CreatedAt = createdAt;
+            LastLoadedAt = lastLoadedAt;
+            LastSavedAt = lastSavedAt;
         }
 
         #region Methods
@@ -39,11 +48,7 @@ namespace Domain.Runtime.EntityDomain.Component
             DateTime birthDate,
             Gender gender)
         {
-            name = name?.Trim() ?? string.Empty;
-            if (name.Length == 0 || name.Length > MaxNameLength)
-                throw new BadRequest(
-                    DomainCode.OwnershipInstanceCode.NameInvalid,
-                    $"Ownership update rejected for user '{UserID}'. Name must be 1-{MaxNameLength} characters. Length: {name.Length}");
+            name = ValidateName(name);
 
             // Only the calendar date matters; the time part is dropped
             var date = birthDate.Date;
@@ -60,6 +65,39 @@ namespace Domain.Runtime.EntityDomain.Component
             Name = name;
             BirthDate = DateTime.SpecifyKind(date, DateTimeKind.Utc);
             Gender = gender;
+        }
+
+        // A brand new session: its name and the moment it was made
+        public void InitializeNew(
+            string name,
+            DateTime createdAt)
+        {
+            Name = ValidateName(name);
+            CreatedAt = createdAt;
+        }
+
+        public void MarkLoaded(
+            DateTime loadedAt)
+        {
+            LastLoadedAt = loadedAt;
+        }
+
+        public void MarkSaved(
+            DateTime savedAt)
+        {
+            LastSavedAt = savedAt;
+        }
+
+        private string ValidateName(
+            string? name)
+        {
+            name = name?.Trim() ?? string.Empty;
+            if (name.Length == 0 || name.Length > MaxNameLength)
+                throw new BadRequest(
+                    DomainCode.OwnershipInstanceCode.NameInvalid,
+                    $"Ownership update rejected for user '{UserID}'. Name must be 1-{MaxNameLength} characters. Length: {name.Length}");
+
+            return name;
         }
         #endregion
     }

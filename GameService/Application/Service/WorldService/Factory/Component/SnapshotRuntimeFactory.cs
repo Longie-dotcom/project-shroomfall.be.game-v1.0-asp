@@ -212,7 +212,10 @@ namespace Application.Service.WorldService.Factory.Component
                 snapshot.PersonalRoomID,
                 snapshot.Name,
                 snapshot.BirthDate,
-                snapshot.Gender);
+                snapshot.Gender,
+                snapshot.CreatedAt,
+                snapshot.LastLoadedAt,
+                snapshot.LastSavedAt);
         }
 
         private ProjectileInstance CreateProjectile(
