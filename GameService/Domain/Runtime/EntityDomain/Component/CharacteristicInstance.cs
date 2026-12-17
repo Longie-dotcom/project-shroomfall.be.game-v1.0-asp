@@ -28,6 +28,13 @@ namespace Domain.Runtime.EntityDomain.Component
         }
 
         #region Methods
+        // Points needed to go from level to level + 1
+        public static float ExperienceToNextLevel(
+            int level)
+        {
+            return Constraint.EXPERIENCE_BASE * MathF.Pow(level, Constraint.EXPERIENCE_EXPONENT);
+        }
+
         public int AddExperience(
             float points)
         {
@@ -35,7 +42,7 @@ namespace Domain.Runtime.EntityDomain.Component
             while (points > 0f)
             {
                 int level = CurrentLevel;
-                float need = Constraint.EXPERIENCE_BASE * MathF.Pow(level, Constraint.EXPERIENCE_EXPONENT);
+                float need = ExperienceToNextLevel(level);
                 float toNext = (level + 1 - Experience) * need;
                 if (points < toNext)
                 {

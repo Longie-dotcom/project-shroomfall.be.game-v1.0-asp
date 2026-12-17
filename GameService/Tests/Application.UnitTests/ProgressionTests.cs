@@ -14,8 +14,8 @@ namespace GameUnitTests
         [Fact]
         public void Curve_Is100TimesLevelToThe1Point5()
         {
-            Assert.Equal(100f, CharacteristicService.ExperienceToNextLevel(1), 3);
-            Assert.Equal(800f, CharacteristicService.ExperienceToNextLevel(4), 3);
+            Assert.Equal(100f, CharacteristicInstance.ExperienceToNextLevel(1), 3);
+            Assert.Equal(800f, CharacteristicInstance.ExperienceToNextLevel(4), 3);
         }
 
         [Fact]
@@ -23,7 +23,7 @@ namespace GameUnitTests
         {
             var c = At(1f);
 
-            int gained = c.AddExperience(25f, CharacteristicService.ExperienceToNextLevel);
+            int gained = c.AddExperience(25f);
 
             Assert.Equal(0, gained);
             Assert.Equal(1, c.CurrentLevel);
@@ -36,7 +36,7 @@ namespace GameUnitTests
             // 1 -> 2 costs 100, 2 -> 3 costs ~282.84; 400 points = two levels and ~17.16 into level 3 (cost ~519.62)
             var c = At(1f);
 
-            int gained = c.AddExperience(400f, CharacteristicService.ExperienceToNextLevel);
+            int gained = c.AddExperience(400f);
 
             Assert.Equal(2, gained);
             Assert.Equal(3, c.CurrentLevel);
@@ -48,7 +48,7 @@ namespace GameUnitTests
         {
             var c = At(1.5f);
 
-            int gained = c.AddExperience(50f, CharacteristicService.ExperienceToNextLevel);
+            int gained = c.AddExperience(50f);
 
             Assert.Equal(1, gained);
             Assert.Equal(2f, c.Experience);
@@ -59,7 +59,7 @@ namespace GameUnitTests
         {
             var c = At(1f);
 
-            c.AddExperience(99.99999f, CharacteristicService.ExperienceToNextLevel);
+            c.AddExperience(99.99999f);
 
             Assert.Equal(1, c.CurrentLevel);
         }

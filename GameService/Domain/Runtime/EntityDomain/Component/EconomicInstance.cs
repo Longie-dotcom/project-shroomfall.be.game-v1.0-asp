@@ -30,7 +30,8 @@ namespace Domain.Runtime.EntityDomain.Component
         public bool TrySpendMoney(
             int amount)
         {
-            if (amount > CurrentMoney)
+            // A negative "spend" would add money
+            if (amount < 0 || amount > CurrentMoney)
                 return false;
 
             CurrentMoney -= amount;

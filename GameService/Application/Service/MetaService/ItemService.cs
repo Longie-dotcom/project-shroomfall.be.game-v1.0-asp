@@ -27,19 +27,23 @@ namespace Application.Service.MetaService
         public ItemUsageAction Type { get; }
         public Vector2? TargetVector { get; }
         public EquipmentSlot? Slot { get; }
+        // Innate items are not in the inventory: no energy, no durability/stack cost
+        public bool IsInnate { get; }
 
         public ItemUsageActionContext(
             ItemInstance item,
             ItemDefinitionDTO itemDef,
             ItemUsageAction type,
             Vector2? targetVector = null,
-            EquipmentSlot? slot = null)
+            EquipmentSlot? slot = null,
+            bool isInnate = false)
         {
             Item = item;
             ItemDef = itemDef;
             Type = type;
             TargetVector = targetVector;
             Slot = slot;
+            IsInnate = isInnate;
         }
     }
 
@@ -118,8 +122,9 @@ namespace Application.Service.MetaService
                 // 2. Process pending item uses
                 if (actionState.PendingItemUseID != null)
                 {
-                    var inventory = entity.GetComponent<InventoryInstance>();
-                    var item = inventory?.Items.FirstOrDefault(i => i.ID == actionState.PendingItemUseID);
+                    var item = actionState.PendingIsInnate
+                        ? CreateInnateItem(actionState.PendingItemUseID)
+                        : entity.GetComponent<InventoryInstance>()?.Items.FirstOrDefault(i => i.ID == actionState.PendingItemUseID);
 
                     // If the item isn't in their inventory, clear the intent and jump to the next entity
                     if (item == null)
@@ -148,7 +153,8 @@ namespace Application.Service.MetaService
                         itemDef,
                         actionState.ItemUsageAction,
                         actionState.PendingTargetPosition,
-                        actionState.PendingUnequippedSlot);
+                        actionState.PendingUnequippedSlot,
+                        actionState.PendingIsInnate);
 
                     // Enqueue the command with the typed action object
                     commandBuffer.Commands.Enqueue(new ItemActionCommand(
@@ -389,6 +395,12 @@ namespace Application.Service.MetaService
                     if (!CanUseItemType(entity, action.ItemDef.Type))
                         return;
 
+                    if (action.IsInnate)
+                    {
+                        ExecuteManifestation(entity, action.Item, action.ItemDef, action.TargetVector!);
+                        return;
+                    }
+
                     bool requiresEnergy = RequiresEnergy(action.ItemDef.Category);
                     if (requiresEnergy && !HasEnoughEnergy(entity))
                         return;
@@ -403,6 +415,18 @@ namespace Application.Service.MetaService
                     DeductCost(entity, action.Item, action.ItemDef);
                     break;
             }
+        }
+
+        // A throwaway instance keyed by the definition id (so cooldowns track per weapon); only effect-only categories,
+        // since equipping or placing an item the entity doesn't own would touch its inventory/world for free
+        private ItemInstance? CreateInnateItem(
+            string? itemDefinitionId)
+        {
+            var itemDef = string.IsNullOrEmpty(itemDefinitionId) ? null : cacheProvider.Item.Get(itemDefinitionId);
+            if (itemDef == null || itemDef.Category is not (ItemCategory.Melee or ItemCategory.Ranged or ItemCategory.Consumable))
+                return null;
+
+            return new ItemInstance(itemDef.Id, itemDef.Id, 1, ItemQuality.Low);
         }
 
         // Player class restriction: an empty AllowedItemTypes list allows every type

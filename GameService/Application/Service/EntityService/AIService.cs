@@ -280,24 +280,21 @@ namespace Application.Service.EntityService
                 return;
 
             var actionState = entity.GetComponent<ActionInstance>();
-            var inventory = entity.GetComponent<InventoryInstance>();
-            if (actionState == null || inventory == null)
-                return;
-
-            var itemInstance = inventory.Items.FirstOrDefault(i => i.DefinitionID == ai.EquippedItemDefinitionID);
-            if (itemInstance == null)
+            if (actionState == null)
                 return;
 
             // 3. The item cooldown in ItemService is the only attack timer, so fire the moment it allows
-            //    (an intent sent while on cooldown would be discarded by ItemService)
-            if (actionState.IsOnCooldown(itemInstance.ID))
+            //    (an intent sent while on cooldown would be discarded by ItemService).
+            //    The weapon is innate: used by definition id, never held in the inventory, so it costs nothing and never drops
+            if (actionState.IsOnCooldown(ai.EquippedItemDefinitionID))
                 return;
 
             actionState.SetItemUseIntent(
-                itemInstance.ID,
+                ai.EquippedItemDefinitionID,
                 targetTransform.Position,
                 unequippedSlot: null,
-                ItemUsageAction.Use);
+                ItemUsageAction.Use,
+                isInnate: true);
         }
         #endregion
     }

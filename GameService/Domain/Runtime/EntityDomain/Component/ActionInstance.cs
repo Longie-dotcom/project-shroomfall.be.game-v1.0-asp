@@ -14,6 +14,7 @@ namespace Domain.Runtime.EntityDomain.Component
         public Vector2 PendingTargetPosition { get; private set; } = Vector2.Zero;
         public EquipmentSlot? PendingUnequippedSlot { get; private set; }
         public ItemUsageAction ItemUsageAction { get; private set; }
+        public bool PendingIsInnate { get; private set; } // Innate: PendingItemUseID is an item definition id the entity uses without owning it (AI weapons)
         public Dictionary<string, float> ActiveCooldowns { get; private set; } = new();
         public bool CanUseItems { get; set; } = true;
         #endregion
@@ -25,12 +26,14 @@ namespace Domain.Runtime.EntityDomain.Component
             string itemInstanceId, 
             Vector2 targetPosition,
             EquipmentSlot? unequippedSlot,
-            ItemUsageAction itemUsageAction)
+            ItemUsageAction itemUsageAction,
+            bool isInnate = false)
         {
             PendingItemUseID = itemInstanceId;
             PendingTargetPosition = targetPosition;
             PendingUnequippedSlot = unequippedSlot;
             ItemUsageAction = itemUsageAction;
+            PendingIsInnate = isInnate;
         }
 
         public void ClearItemUseIntent()
@@ -42,6 +45,7 @@ namespace Domain.Runtime.EntityDomain.Component
             PendingTargetPosition = Vector2.Zero;
             PendingUnequippedSlot = null;
             ItemUsageAction = ItemUsageAction.None;
+            PendingIsInnate = false;
         }
 
         public bool IsOnCooldown(
