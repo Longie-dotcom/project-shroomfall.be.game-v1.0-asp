@@ -24,12 +24,12 @@ namespace GameUnitTests
             cache.Setup(c => c.Inventory).Returns(Mock.Of<Application.Interface.Cache.EntityDomain.Component.IInventoryCache>());
         }
 
-        private void DefineWeapon(string id, ItemCategory category) =>
+        private void DefineWeapon(string id, ItemCategory category, float? cooldown = 2.5f) =>
             itemCache.Setup(c => c.Get(id)).Returns(new ItemDefinitionDTO
             {
                 Id = id,
                 Category = category,
-                Cooldown = 2.5f,
+                Cooldown = cooldown,
                 ConsumableConfig = new ConsumableConfigDTO(),
                 CostConfig = new CostConfigDTO { Method = ItemConsumptionMethod.ConsumeStack },
             });
@@ -53,6 +53,16 @@ namespace GameUnitTests
             Assert.True(action.IsOnCooldown("shroom-spit"));
             Assert.Equal(2.5f, action.ActiveCooldowns["shroom-spit"]); // the item's own cooldown, no reduction
             Assert.Empty(inventory.Items);
+        }
+
+        [Fact]
+        public void UTCID05_N_NoCooldownOnDefinition_CanBeUsedAgainRightAway()
+        {
+            DefineWeapon("shroom-spit", ItemCategory.Consumable, cooldown: null);
+            action.SetItemUseIntent("shroom-spit", new Vector2(1, 0), null, ItemUsageAction.Use, isInnate: true);
+
+            Assert.Single(Tick().Commands);
+            Assert.False(action.IsOnCooldown("shroom-spit"));
         }
 
         [Fact]

@@ -130,7 +130,7 @@ namespace Application.Service.MetaService
                     if (item == null)
                     {
                         actionState.ClearItemUseIntent();
-                        continue; // CRITICAL: Use 'continue' instead of 'return'
+                        continue;
                     }
 
                     // 3. Cooldown Gatekeeper Check
@@ -144,7 +144,7 @@ namespace Application.Service.MetaService
                     if (itemDef == null)
                     {
                         actionState.ClearItemUseIntent();
-                        continue; // CRITICAL: Use 'continue' instead of 'return'
+                        continue;
                     }
 
                     // Create the correct usage action object based on the enum intent and available data
@@ -161,12 +161,12 @@ namespace Application.Service.MetaService
                         entity.ID,
                         context));
 
-                    var cdr = characteristic.GetCore(AttributeType.CooldownReduction); // e.g., 0.20 for 20% reduction
-
-                    // Calculate actual duration: e.g., Cooldown * (1 - 0.20)
-                    float modifiedCooldown = itemDef.Cooldown * (1f - cdr);
-
-                    actionState.ApplyCooldown(item.ID, MathF.Max(0f, modifiedCooldown));
+                    // No cooldown on the definition means the item can be used again right away
+                    if (itemDef.Cooldown is float cooldown)
+                    {
+                        var cdr = characteristic.GetCore(AttributeType.CooldownReduction); // e.g., 0.20 for 20% reduction
+                        actionState.ApplyCooldown(item.ID, MathF.Max(0f, cooldown * (1f - cdr)));
+                    }
 
                     // Clear the intent
                     actionState.ClearItemUseIntent();
@@ -401,16 +401,15 @@ namespace Application.Service.MetaService
                         return;
                     }
 
-                    bool requiresEnergy = RequiresEnergy(action.ItemDef.Category);
-                    if (requiresEnergy && !HasEnoughEnergy(entity))
+                    float energyCost = action.ItemDef.EnergyConsume ?? 0f;
+                    if (!HasEnoughEnergy(entity, energyCost))
                         return;
 
                     // Nothing happened (e.g. placement spot taken): charge no energy and keep the item
                     if (!ExecuteManifestation(entity, action.Item, action.ItemDef, action.TargetVector!))
                         return;
 
-                    if (requiresEnergy)
-                        characteristicService.ConsumeItemUsageEnergy(entity, Constraint.ITEM_ENERGY_USAGE_CONSUME);
+                    characteristicService.ConsumeItemUsageEnergy(entity, energyCost);
 
                     DeductCost(entity, action.Item, action.ItemDef);
                     break;
@@ -742,20 +741,18 @@ namespace Application.Service.MetaService
             }
         }
 
-        private bool RequiresEnergy(
-            ItemCategory category)
-        {
-            return category == ItemCategory.Melee || category == ItemCategory.Ranged;
-        }
-
         private bool HasEnoughEnergy(
-            EntityInstance entity)
+            EntityInstance entity,
+            float energyCost)
         {
+            if (energyCost <= 0f)
+                return true;
+
             var characteristic = entity.GetComponent<CharacteristicInstance>();
             if (characteristic == null)
                 return false;
 
-            return characteristic.GetVital(AttributeType.Energy) >= Constraint.ITEM_ENERGY_USAGE_CONSUME;
+            return characteristic.GetVital(AttributeType.Energy) >= energyCost;
         }
 
         private static void EnsureMaterials(
