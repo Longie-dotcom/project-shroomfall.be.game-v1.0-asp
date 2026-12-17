@@ -48,6 +48,7 @@ namespace Infrastructure.Configuration
             services.AddSingleton<IEventHandler, EntityVitalChangedHandler>();
             services.AddSingleton<IEventHandler, InventoryClearedHandler>();
             services.AddSingleton<IEventHandler, InventoryItemChangedHandler>();
+            services.AddSingleton<IEventHandler, ItemCooldownStartedHandler>();
             services.AddSingleton<IEventHandler, PlayerCharacteristicSyncHandler>();
             services.AddSingleton<IEventHandler, PlayerEffectSyncHandler>();
             services.AddSingleton<IEventHandler, PlayerDiedHandler>();

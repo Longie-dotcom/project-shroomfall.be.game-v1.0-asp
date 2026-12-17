@@ -85,6 +85,15 @@ namespace Infrastructure.Realtime
                 .SendAsync(NetworkMethod.OnInventoryItemChanged, payload);
         }
 
+        public Task SendItemCooldownStarted(
+            string connectionId,
+            ItemCooldownStartedDTO payload)
+        {
+            return gameHub.Clients
+                .Client(connectionId)
+                .SendAsync(NetworkMethod.OnItemCooldownStarted, payload);
+        }
+
         public Task SendInventoryCleared(
             string connectionId)
         {

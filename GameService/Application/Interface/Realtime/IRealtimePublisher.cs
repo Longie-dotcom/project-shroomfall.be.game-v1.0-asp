@@ -40,6 +40,10 @@ namespace Application.Interface.Realtime
             string connectionId,
             InventoryItemChangedDTO payload);
 
+        Task SendItemCooldownStarted(
+            string connectionId,
+            ItemCooldownStartedDTO payload);
+
         Task SendInventoryCleared(
             string connectionId);
 

@@ -165,7 +165,12 @@ namespace Application.Service.MetaService
                     if (itemDef.Cooldown is float cooldown)
                     {
                         var cdr = characteristic.GetCore(AttributeType.CooldownReduction); // e.g., 0.20 for 20% reduction
-                        actionState.ApplyCooldown(item.ID, MathF.Max(0f, cooldown * (1f - cdr)));
+                        float duration = MathF.Max(0f, cooldown * (1f - cdr));
+                        actionState.ApplyCooldown(item.ID, duration);
+
+                        // Innate (AI) weapons have no slot to show it on
+                        if (!actionState.PendingIsInnate && duration > 0f)
+                            eventBus.Publish(new ItemCooldownStartedEvent(entity.ID, item.ID, duration));
                     }
 
                     // Clear the intent

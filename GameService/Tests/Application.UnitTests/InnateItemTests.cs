@@ -1,3 +1,4 @@
+using Application.Interface.Realtime.Events.Game;
 using Application.Service.MetaService;
 using Application.System.Queue;
 using Contract.Common;
@@ -53,6 +54,7 @@ namespace GameUnitTests
             Assert.True(action.IsOnCooldown("shroom-spit"));
             Assert.Equal(2.5f, action.ActiveCooldowns["shroom-spit"]); // the item's own cooldown, no reduction
             Assert.Empty(inventory.Items);
+            w.Events.Verify(e => e.Publish(It.IsAny<ItemCooldownStartedEvent>()), Times.Never); // AI has no slot to show it
         }
 
         [Fact]
@@ -63,6 +65,29 @@ namespace GameUnitTests
 
             Assert.Single(Tick().Commands);
             Assert.False(action.IsOnCooldown("shroom-spit"));
+        }
+
+        [Fact]
+        public void UTCID06_N_PlayerItemWithCooldown_SendsCooldownStarted()
+        {
+            DefineWeapon("bow", ItemCategory.Consumable);
+            var bow = Give("bow", 1);
+            action.SetItemUseIntent(bow.ID, new Vector2(1, 0), null, ItemUsageAction.Use);
+
+            Assert.Single(Tick().Commands);
+            w.Events.Verify(e => e.Publish(It.Is<ItemCooldownStartedEvent>(c =>
+                c.EntityInstanceID == w.Player.ID && c.ItemInstanceID == bow.ID && c.Duration == 2.5f)), Times.Once);
+        }
+
+        [Fact]
+        public void UTCID07_N_PlayerItemWithoutCooldown_SendsNothing()
+        {
+            DefineWeapon("bow", ItemCategory.Consumable, cooldown: null);
+            var bow = Give("bow", 1);
+            action.SetItemUseIntent(bow.ID, new Vector2(1, 0), null, ItemUsageAction.Use);
+
+            Assert.Single(Tick().Commands);
+            w.Events.Verify(e => e.Publish(It.IsAny<ItemCooldownStartedEvent>()), Times.Never);
         }
 
         [Fact]
