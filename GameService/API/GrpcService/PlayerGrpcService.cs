@@ -39,8 +39,8 @@ namespace API.GrpcService
             KickPlayerRequest request,
             ServerCallContext context)
         {
-            await dispatcher.Send<KickPlayerCommand>(
-                new KickPlayerCommand(request.UserId, request.Reason));
+            await dispatcher.Send<BanPlayerCommand>(
+                new BanPlayerCommand(request.UserId, request.Reason));
 
             return new KickPlayerResponse();
         }

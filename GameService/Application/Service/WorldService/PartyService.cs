@@ -121,9 +121,6 @@ namespace Application.Service.WorldService
             return party == null ? null : BuildDTO(party);
         }
 
-        /// <summary>
-        /// The team room of the user's running party, or null. Their entity stays there while they are offline.
-        /// </summary>
         public string? GetRunRoom(
             string userId)
         {
@@ -225,10 +222,6 @@ namespace Application.Service.WorldService
             }
         }
 
-        /// <summary>
-        /// Leave button and admin kick: removes the user from their party. Mid-run they leave the run for good:
-        /// sent home and saved.
-        /// </summary>
         public async Task LeaveAsync(
             string userId)
         {
@@ -253,16 +246,13 @@ namespace Application.Service.WorldService
             }
         }
 
-        /// <summary>
-        /// BackHome or EnterHub from a running party: leaves the run and the party for good, moves the player to
-        /// the destination and saves them. Returns null when the user is not in a running party (the caller moves them as usual).
-        /// The move happens here, before the team room can be destroyed by the last member leaving.
-        /// </summary>
         public async Task<RoomInstanceDTO?> LeaveRunAsync(
             string userId,
             string destinationRoomId,
             bool useEntrySpawn)
         {
+            // Moves the player here, not in the caller: the last member leaving destroys the team room.
+            // Null = not in a running party, the caller moves them as usual
             await gate.WaitAsync();
             try
             {
@@ -287,24 +277,6 @@ namespace Application.Service.WorldService
             {
                 gate.Release();
             }
-        }
-
-        // Removes the member; returns their entity when they were in the run (healed if downed), else null
-        private EntityInstance? RemoveLeaver(
-            Party party,
-            string userId)
-        {
-            var member = party.Members.First(m => m.UserID == userId);
-            bool wasRunning = party.State == PartyState.Running;
-            RemoveMember(party, member);
-
-            var player = wasRunning ? worldContext.GetEntity(member.PlayerInstanceID) : null;
-
-            // Leaving while downed must not carry 0 health out of the team room (they would stay downed)
-            if (player != null && DeathService.IsDowned(player))
-                vitalService.RestoreVitalByRate(player, AttributeType.Health, Constraint.PLAYER_RESPAWN_HEALTH_RATE);
-
-            return player;
         }
 
         public async Task KickAsync(
@@ -386,9 +358,6 @@ namespace Application.Service.WorldService
         #endregion
 
         #region Tick
-        /// <summary>
-        /// Runs once per world tick, inside the world loop: owner hand-over, offline timeouts, revives, exits and wipes.
-        /// </summary>
         public async Task Tick(
             float dt)
         {
@@ -605,10 +574,6 @@ namespace Application.Service.WorldService
                 await residencyService.DestroyRoom(oldRoomId);
         }
 
-        /// <summary>
-        /// Sends everyone still in the team room home, saves them and deletes the party.
-        /// penalty = the team wiped: every member loses money and random items (deleted with the room).
-        /// </summary>
         private async Task EndRunAsync(
             Party party,
             string reason,
@@ -647,6 +612,7 @@ namespace Application.Service.WorldService
             party.NoLiveTimer = 0f;
             party.BossesRemaining = CountBosses(party);
 
+            var moved = new List<(PartyMember Member, EntityInstance Player)>();
             foreach (var member in party.Members)
             {
                 member.ExitTimer = 0f;
@@ -657,19 +623,21 @@ namespace Application.Service.WorldService
                 if (player == null)
                     continue;
 
-                var room = await roomMigrationService.EnterRoomAsync(player, roomSpatialId);
-                PublishRoomChanged(player, member.UserID, room);
+                await roomMigrationService.EnterRoomAsync(player, roomSpatialId);
+                moved.Add((member, player));
             }
+
+            // Snapshot only after everyone is in: an early member's client rebuilds its world from this
+            // after the transition fade, which would wipe the later members' spawns
+            foreach (var (member, player) in moved)
+                PublishRoomChanged(player, member.UserID, await roomMigrationService.RejoinRoomAsync(player));
         }
 
-        /// <summary>
-        /// Moves a player to their personal room and saves them. An offline player is then unloaded,
-        /// as their disconnect grace was skipped while they were in the run.
-        /// </summary>
         private async Task SendHomeAsync(
             EntityInstance player,
             string userId)
         {
+            // An offline player is unloaded here: their disconnect grace was skipped while they were in the run
             var ownership = player.GetComponent<OwnershipInstance>();
             if (ownership == null)
                 return;
@@ -690,6 +658,24 @@ namespace Application.Service.WorldService
         #endregion
 
         #region Helpers
+        private EntityInstance? RemoveLeaver(
+            Party party,
+            string userId)
+        {
+            // Removes the member; returns their entity when they were in the run (healed if downed), else null
+            var member = party.Members.First(m => m.UserID == userId);
+            bool wasRunning = party.State == PartyState.Running;
+            RemoveMember(party, member);
+
+            var player = wasRunning ? worldContext.GetEntity(member.PlayerInstanceID) : null;
+
+            // Leaving while downed must not carry 0 health out of the team room (they would stay downed)
+            if (player != null && DeathService.IsDowned(player))
+                vitalService.RestoreVitalByRate(player, AttributeType.Health, Constraint.PLAYER_RESPAWN_HEALTH_RATE);
+
+            return player;
+        }
+
         private Party? FindByUser(
             string userId)
         {
@@ -769,10 +755,10 @@ namespace Application.Service.WorldService
                 party.OwnerUserID = PickNewOwner(party, party.Members);
         }
 
-        // The owner went offline: hand over to an online member (ownership never comes back)
         private void HandOverIfOwnerOffline(
             Party party)
         {
+            // The owner went offline: hand over to an online member (ownership never comes back)
             var owner = party.Members.FirstOrDefault(m => m.UserID == party.OwnerUserID);
             if (owner != null && IsOnline(owner))
                 return;
@@ -782,11 +768,11 @@ namespace Application.Service.WorldService
                 party.OwnerUserID = PickNewOwner(party, online);
         }
 
-        // Lowest level wins; ties are broken at random. Online members are preferred.
         private string PickNewOwner(
             Party party,
             IReadOnlyCollection<PartyMember> candidates)
         {
+            // Lowest level wins; ties are broken at random. Online members are preferred.
             var pool = candidates.Where(IsOnline).ToList();
             if (pool.Count == 0)
                 pool = candidates.ToList();
@@ -811,10 +797,10 @@ namespace Application.Service.WorldService
             Notify(party);
         }
 
-        // Every player must have been moved out of the team room first
         private async Task DeletePartyAsync(
             Party party)
         {
+            // Every player must have been moved out of the team room first
             parties.TryRemove(party.Code, out _);
             foreach (var member in party.Members)
                 partyCodeByUser.TryRemove(new KeyValuePair<string, string>(member.UserID, party.Code));
@@ -879,9 +865,7 @@ namespace Application.Service.WorldService
             using var scope = scopeFactory.CreateScope();
             await scope.ServiceProvider.GetRequiredService<EntityPersistence>().SaveManyAsync(players);
         }
-        #endregion
 
-        #region Notify
         private PartyDTO BuildDTO(
             Party party)
         {
@@ -916,7 +900,9 @@ namespace Application.Service.WorldService
                 }).ToList()
             };
         }
+        #endregion
 
+        #region Notify
         private void Notify(
             Party party)
         {
@@ -926,10 +912,10 @@ namespace Application.Service.WorldService
                 BuildDTO(party)));
         }
 
-        // Timers tick every frame; clients only hear about state changes (a countdown or revive starting/stopping, not each step)
         private void NotifyIfChanged(
             Party party)
         {
+            // Timers tick every frame; clients only hear about state changes (a countdown or revive starting/stopping, not each step)
             if (Signature(party) != party.LastSentSignature)
                 Notify(party);
         }

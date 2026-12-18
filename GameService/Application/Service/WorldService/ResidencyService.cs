@@ -7,6 +7,7 @@ using Contract;
 using Domain.DomainException;
 using Domain.Runtime.EntityDomain;
 using Domain.Runtime.EntityDomain.Component;
+using Microsoft.Extensions.DependencyInjection;
 using ResponseCode;
 using System.Collections.Concurrent;
 
@@ -52,8 +53,7 @@ namespace Application.Service.WorldService
         private readonly ITelemetryQueue telemetryQueue;
         private readonly IEventBus eventBus;
         private readonly WorldContext worldContext;
-        private readonly SnapshotPersistence snapshotPersistence;
-        private readonly EntityPersistence entityPersistence;
+        private readonly IServiceScopeFactory scopeFactory;
 
         private readonly ConcurrentDictionary<string, SemaphoreSlim> roomLocks = new();
         private readonly ConcurrentDictionary<string, RoomNode> nodes = new();
@@ -70,14 +70,12 @@ namespace Application.Service.WorldService
             ITelemetryQueue telemetryQueue,
             IEventBus eventBus,
             WorldContext worldContext,
-            SnapshotPersistence snapshotPersistence,
-            EntityPersistence entityPersistence)
+            IServiceScopeFactory scopeFactory)
         {
             this.telemetryQueue = telemetryQueue;
             this.eventBus = eventBus;
             this.worldContext = worldContext;
-            this.snapshotPersistence = snapshotPersistence;
-            this.entityPersistence = entityPersistence;
+            this.scopeFactory = scopeFactory;
         }
 
         #region Methods
@@ -149,17 +147,6 @@ namespace Application.Service.WorldService
             }
         }
 
-        public async Task PlayerQuitGame(
-            string roomId,
-            EntityInstance player)
-        {
-            // Execute leave room logic
-            await PlayerLeaveRoomAsync(roomId, player.ID);
-
-            // Save frozen data instance to cold storage
-            await entityPersistence.SaveManyAsync(new List<EntityInstance>() { player });
-        }
-
         public async Task<EntityInstance> EnsurePlayerExisted(
             string playerInstanceId)
         {
@@ -169,7 +156,8 @@ namespace Application.Service.WorldService
                 return player;
 
             // Fallback to DB just to find out where they are
-            var coldPlayer = await entityPersistence.LoadEntityAsync(playerInstanceId);
+            using var scope = scopeFactory.CreateScope();
+            var coldPlayer = await scope.ServiceProvider.GetRequiredService<EntityPersistence>().LoadEntityAsync(playerInstanceId);
             if (coldPlayer != null)
                 return coldPlayer;
 
@@ -206,7 +194,8 @@ namespace Application.Service.WorldService
                 if (roomInstance != null)
                     return roomInstance;
 
-                roomInstance = await snapshotPersistence.LoadRoomInstanceAsync(roomSpatialId);
+                using (var scope = scopeFactory.CreateScope())
+                    roomInstance = await scope.ServiceProvider.GetRequiredService<SnapshotPersistence>().LoadRoomInstanceAsync(roomSpatialId);
                 if (roomInstance == null)
                     throw new InternalException(
                         ApplicationCode.ResidencyServiceCode.RoomInstanceNotFoundInPersistence,
@@ -262,7 +251,8 @@ namespace Application.Service.WorldService
                     {
                         try
                         {
-                            await snapshotPersistence.SaveRoomInstanceAsync(roomInstance);
+                            using var scope = scopeFactory.CreateScope();
+                            await scope.ServiceProvider.GetRequiredService<SnapshotPersistence>().SaveRoomInstanceAsync(roomInstance);
                         }
                         catch (Exception ex)
                         {
@@ -351,13 +341,10 @@ namespace Application.Service.WorldService
             }
         }
 
-        /// <summary>
-        /// Drops a room and every entity in it from RAM without saving. Move the players out first:
-        /// any player still inside is removed from the world with it.
-        /// </summary>
         public async Task DestroyRoom(
             string roomSpatialId)
         {
+            // Drops the room and every entity in it without saving: move the players out first, or they are removed from the world with it
             var roomLock = GetRoomLock(roomSpatialId);
             await roomLock.WaitAsync();
             try
@@ -404,7 +391,8 @@ namespace Application.Service.WorldService
                 {
                     try
                     {
-                        await snapshotPersistence.SaveRoomInstanceAsync(roomInstance);
+                        using var scope = scopeFactory.CreateScope();
+                        await scope.ServiceProvider.GetRequiredService<SnapshotPersistence>().SaveRoomInstanceAsync(roomInstance);
 
                         node.State = RoomResidencyState.Cold;
                         node.LastAccessUtc = DateTime.UtcNow;

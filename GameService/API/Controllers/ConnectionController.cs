@@ -68,6 +68,19 @@ namespace API.Controllers
         }
 
         [Authorize]
+        [HttpPost("session/resync")]
+        public async Task<IActionResult> ResyncSession()
+        {
+            var (userId, googleId, role) = ClaimReader.GetIdentity(User);
+
+            var result = await dispatcher.Send<ResyncSessionCommand, SaveGameDTO>(
+                new ResyncSessionCommand(userId)
+            );
+
+            return Ok(result);
+        }
+
+        [Authorize]
         [HttpPost("session/unload")]
         public async Task<IActionResult> UnloadSession()
         {

@@ -1,6 +1,6 @@
 ﻿namespace Application.Feature.Connection.Command
 {
-    public class KickPlayerCommand
+    public class BanPlayerCommand
     {
         #region Attributes
         #endregion
@@ -10,7 +10,7 @@
         public string Reason { get; }
         #endregion
 
-        public KickPlayerCommand(
+        public BanPlayerCommand(
             string userId,
             string reason)
         {

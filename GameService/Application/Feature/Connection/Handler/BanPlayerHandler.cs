@@ -6,33 +6,33 @@ using Application.Service.WorldService;
 
 namespace Application.Feature.Connection.Handler
 {
-    public class KickPlayerHandler : IHandler<KickPlayerCommand>
+    public class BanPlayerHandler : IHandler<BanPlayerCommand>
     {
         #region Attributes
         private readonly IRealtimePublisher publisher;
         private readonly IConnectionManager connectionManager;
-        private readonly IHandler<UnloadSessionCommand> unloadSessionHandler;
+        private readonly IDispatcher dispatcher;
         private readonly PartyService partyService;
         #endregion
 
         #region Properties
         #endregion
 
-        public KickPlayerHandler(
+        public BanPlayerHandler(
             IRealtimePublisher publisher,
             IConnectionManager connectionManager,
-            IHandler<UnloadSessionCommand> unloadSessionHandler,
+            IDispatcher dispatcher,
             PartyService partyService)
         {
             this.publisher = publisher;
             this.connectionManager = connectionManager;
-            this.unloadSessionHandler = unloadSessionHandler;
+            this.dispatcher = dispatcher;
             this.partyService = partyService;
         }
 
         #region Methods
         public async Task Handle(
-            KickPlayerCommand command)
+            BanPlayerCommand command)
         {
             if (string.IsNullOrWhiteSpace(command.UserID))
                 return;
@@ -45,7 +45,7 @@ namespace Application.Feature.Connection.Handler
             await partyService.LeaveAsync(command.UserID);
 
             // No-op when the player has no loaded session
-            await unloadSessionHandler.Handle(new UnloadSessionCommand(command.UserID));
+            await dispatcher.Send(new UnloadSessionCommand(command.UserID));
         }
         #endregion
     }

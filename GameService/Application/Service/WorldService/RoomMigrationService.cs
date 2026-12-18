@@ -2,6 +2,7 @@
 using Application.Interface.Realtime.Managers;
 using Application.Service.EntityService;
 using Application.Service.WorldService.Creation;
+using Application.Service.WorldService.Persistence;
 using AutoMapper;
 using Contract.Common;
 using Contract.DTO.Runtime.EntityDomain;
@@ -11,6 +12,7 @@ using Domain.DomainException;
 using Domain.Runtime.EntityDomain;
 using Domain.Runtime.EntityDomain.Component;
 using Domain.Runtime.WorldDomain.Spatial;
+using Microsoft.Extensions.DependencyInjection;
 using ResponseCode;
 
 namespace Application.Service.WorldService
@@ -25,6 +27,10 @@ namespace Application.Service.WorldService
         private readonly ICacheProvider cacheProvider;
         private readonly CollisionService collisionService;
         private readonly WorldContext worldContext;
+        private readonly IServiceScopeFactory scopeFactory;
+        #endregion
+
+        #region Properties
         #endregion
 
         public RoomMigrationService(
@@ -34,7 +40,8 @@ namespace Application.Service.WorldService
             IConnectionManager connectionManager,
             ICacheProvider cacheProvider,
             CollisionService collisionService,
-            WorldContext worldContext)
+            WorldContext worldContext,
+            IServiceScopeFactory scopeFactory)
         {
             this.mapper = mapper;
             this.residencyService = residencyService;
@@ -43,6 +50,7 @@ namespace Application.Service.WorldService
             this.cacheProvider = cacheProvider;
             this.collisionService = collisionService;
             this.worldContext = worldContext;
+            this.scopeFactory = scopeFactory;
         }
 
         #region Methods
@@ -102,13 +110,10 @@ namespace Application.Service.WorldService
             return BuildDTO(roomSnapshot);
         }
 
-        /// <summary>
-        /// A player whose entity never left its room (reconnecting into a team room): keep the position,
-        /// only put the connection back in the room's group.
-        /// </summary>
         public async Task<RoomInstanceDTO> RejoinRoomAsync(
             EntityInstance player)
         {
+            // Keeps the player where they are (unlike EnterRoomAsync): only puts the connection back in the room's group and returns a fresh snapshot
             var transform = player.GetComponent<TransformInstance>();
             if (transform == null)
                 throw new InternalException(
@@ -143,7 +148,11 @@ namespace Application.Service.WorldService
             }
 
             // Release the room residency lease
-            await residencyService.PlayerQuitGame(roomId, player);
+            await residencyService.PlayerLeaveRoomAsync(roomId, player.ID);
+
+            // Save the frozen player to cold storage; EntityPersistence is scoped (it holds a unit of work), this service is a singleton
+            using var scope = scopeFactory.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<EntityPersistence>().SaveManyAsync(new List<EntityInstance> { player });
         }
 
         private (Vector2 position, int layerZ) ResolvePlayerSpawn(
