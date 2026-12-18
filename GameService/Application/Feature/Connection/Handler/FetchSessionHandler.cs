@@ -80,6 +80,11 @@ namespace Application.Feature.Connection.Handler
                 }
             }
 
+            // Newest first; sessions without a CreatedAt (older than date tracking) go last
+            result.Sessions = result.Sessions
+                .OrderByDescending(s => s.CreatedAt ?? DateTime.MinValue)
+                .ToList();
+
             return result;
         }
 
