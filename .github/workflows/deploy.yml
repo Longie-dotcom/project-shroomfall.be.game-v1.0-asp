@@ -28,6 +28,9 @@ jobs:
       - name: Build
         run: dotnet build GameService/API/API.csproj --configuration Release --no-restore
 
+      - name: Test
+        run: dotnet test GameService/Tests/Application.UnitTests/Application.UnitTests.csproj --configuration Release
+
       - name: Login Docker Hub
         run: echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin
 
