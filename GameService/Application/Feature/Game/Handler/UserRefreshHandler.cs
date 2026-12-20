@@ -3,6 +3,8 @@ using Application.Feature.Game.Command;
 using Application.Interface.Cache;
 using Application.Interface.GrpcClient;
 using AutoMapper;
+using Contract.DTO.Abstraction;
+using Contract.DTO.Definition.EntityDomain.Component;
 using Contract.DTO.Feature.Design.Response;
 
 namespace Application.Feature.Game.Handler
@@ -52,18 +54,23 @@ namespace Application.Feature.Game.Handler
         public DefinitionSnapshotDTO BuildDefinitionSnapshot(
             long version)
         {
-            var entities = cacheProvider.Entity.GetAll().ToList();
-            var characteristics = cacheProvider.Characteristic.GetAll();
-
-            // Attach characteristics to their corresponding entities.
-            foreach (var entity in entities)
-            {
-                var characteristic = characteristics
-                    .FirstOrDefault(x => x.EntityDefinitionID == entity.Id);
-
-                if (characteristic != null)
-                    entity.Components.Add(characteristic);
-            }
+            // Copy each entity: adding to the cached one would stack duplicates on every refresh
+            var entities = cacheProvider.Entity.GetAll()
+                .Select(entity => new EntityDefinitionDTO
+                {
+                    Id = entity.Id,
+                    Type = entity.Type,
+                    Presentation = entity.Presentation,
+                    Components = entity.Components
+                        .Concat(new ComponentDefinitionDTO?[]
+                        {
+                            cacheProvider.Characteristic.GetByEntity(entity.Id),
+                            cacheProvider.Inventory.GetByEntity(entity.Id)
+                        })
+                        .OfType<ComponentDefinitionDTO>()
+                        .ToList()
+                })
+                .ToList();
 
             return new DefinitionSnapshotDTO
             {
