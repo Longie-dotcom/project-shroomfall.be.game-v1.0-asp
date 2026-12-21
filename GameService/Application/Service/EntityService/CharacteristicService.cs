@@ -178,7 +178,6 @@ namespace Application.Service.EntityService
             }
         }
 
-        // A player earns the target's exp reward in proportion to the health they took: reward * damage / full health
         private void GrantDamageExperience(
             EntityInstance source,
             EntityInstance target,
