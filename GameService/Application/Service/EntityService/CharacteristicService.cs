@@ -6,7 +6,6 @@ using Application.System.Abstraction;
 using Application.System.Queue;
 using Contract;
 using Contract.DTO.Definition.EntityDomain.Component;
-using Contract.DTO.Definition.MetaDomain;
 using Contract.Enum.MetaDomain.Effect;
 using Domain.Runtime.EntityDomain;
 using Domain.Runtime.EntityDomain.Component;

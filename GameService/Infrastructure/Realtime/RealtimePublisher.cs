@@ -147,6 +147,14 @@ namespace Infrastructure.Realtime
                 .SendAsync(NetworkMethod.OnPartyUpdated, payload);
         }
 
+        public Task SendPendingPartiesUpdated(
+            IReadOnlyList<PartyDTO> payload)
+        {
+            return gameHub.Clients
+                .All
+                .SendAsync(NetworkMethod.OnPendingPartiesUpdated, payload);
+        }
+
         public Task SendPartyRemoved(
             string connectionId,
             PartyRemovedDTO payload)

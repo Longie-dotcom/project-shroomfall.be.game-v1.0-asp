@@ -74,6 +74,9 @@ namespace Application.Interface.Realtime
             string connectionId,
             PartyDTO payload);
 
+        Task SendPendingPartiesUpdated(
+            IReadOnlyList<PartyDTO> payload);
+
         Task SendPartyRemoved(
             string connectionId,
             PartyRemovedDTO payload);

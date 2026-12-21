@@ -23,7 +23,9 @@ namespace Application.Service.WorldService
     internal class PartyMember
     {
         public string UserID { get; init; } = string.Empty;
+        public string PlayerName { get; init; } = string.Empty;
         public string PlayerInstanceID { get; init; } = string.Empty;
+        public string EntityDefinitionID { get; init; } = string.Empty;
         public int Level { get; set; }
         public float ReviveProgress { get; set; } // seconds of one-reviver work done while downed
         public int ReviverCount { get; set; }
@@ -73,6 +75,7 @@ namespace Application.Service.WorldService
         // Every party change runs under this gate: handlers and the world tick never interleave on a party
         private readonly SemaphoreSlim gate = new(1, 1);
         private readonly ConcurrentDictionary<string, Party> parties = new();
+        private string lastPendingSignature = string.Empty;
         private readonly ConcurrentDictionary<string, string> partyCodeByUser = new();
         private float pendingDt;
         #endregion
@@ -166,10 +169,11 @@ namespace Application.Service.WorldService
                     CurrentLevel = startLevel,
                     State = PartyState.Pending
                 };
-                party.Members.Add(new PartyMember { UserID = userId, PlayerInstanceID = player.ID, Level = level });
+                party.Members.Add(NewMember(userId, player, level));
 
                 parties[party.Code] = party;
                 partyCodeByUser[userId] = party.Code;
+                NotifyPendingIfChanged();
 
                 return BuildDTO(party);
             }
@@ -210,7 +214,7 @@ namespace Application.Service.WorldService
                         ApplicationCode.PartyServiceCode.LevelTooLow,
                         $"Player level {level} is below the party's start level {party.StartLevel}.");
 
-                party.Members.Add(new PartyMember { UserID = userId, PlayerInstanceID = player.ID, Level = level });
+                party.Members.Add(NewMember(userId, player, level));
                 partyCodeByUser[userId] = party.Code;
 
                 Notify(party);
@@ -808,6 +812,8 @@ namespace Application.Service.WorldService
 
             if (party.RoomSpatialID != null && party.State == PartyState.Running)
                 await residencyService.DestroyRoom(party.RoomSpatialID);
+
+            NotifyPendingIfChanged();
         }
 
         private string NewCode()
@@ -867,6 +873,22 @@ namespace Application.Service.WorldService
             await scope.ServiceProvider.GetRequiredService<EntityPersistence>().SaveManyAsync(players);
         }
 
+        // The character's name and class, taken at join; a later rename is not reflected
+        private static PartyMember NewMember(
+            string userId,
+            EntityInstance player,
+            int level)
+        {
+            return new PartyMember
+            {
+                UserID = userId,
+                PlayerName = player.GetComponent<OwnershipInstance>()?.Name ?? string.Empty,
+                PlayerInstanceID = player.ID,
+                EntityDefinitionID = player.DefinitionID,
+                Level = level
+            };
+        }
+
         private PartyDTO BuildDTO(
             Party party)
         {
@@ -889,7 +911,9 @@ namespace Application.Service.WorldService
                     return new PartyMemberDTO
                     {
                         UserID = m.UserID,
+                        PlayerName = m.PlayerName,
                         PlayerInstanceID = m.PlayerInstanceID,
+                        EntityDefinitionID = m.EntityDefinitionID,
                         Level = m.Level,
                         IsOnline = IsOnline(m),
                         IsDowned = party.State == PartyState.Running && entity != null && DeathService.IsDowned(entity),
@@ -911,6 +935,19 @@ namespace Application.Service.WorldService
             eventBus.Publish(new PartyUpdatedEvent(
                 party.Members.Select(m => m.UserID).ToList(),
                 BuildDTO(party)));
+            NotifyPendingIfChanged();
+        }
+
+        // The travel board lists pending parties for everyone; send the list only when it changes
+        private void NotifyPendingIfChanged()
+        {
+            var pending = parties.Values.Where(p => p.State == PartyState.Pending).OrderBy(p => p.Code).ToList();
+            var signature = string.Join(';', pending.Select(p => p.Code + "#" + Signature(p)));
+            if (signature == lastPendingSignature)
+                return;
+
+            lastPendingSignature = signature;
+            eventBus.Publish(new PendingPartiesUpdatedEvent(pending.Select(BuildDTO).ToList()));
         }
 
         private void NotifyIfChanged(

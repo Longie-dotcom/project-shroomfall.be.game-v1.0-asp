@@ -53,6 +53,7 @@ namespace Infrastructure.Configuration
             services.AddSingleton<IEventHandler, PlayerEffectSyncHandler>();
             services.AddSingleton<IEventHandler, PlayerDiedHandler>();
             services.AddSingleton<IEventHandler, PartyUpdatedHandler>();
+            services.AddSingleton<IEventHandler, PendingPartiesUpdatedHandler>();
             services.AddSingleton<IEventHandler, PartyRemovedHandler>();
             services.AddSingleton<IEventHandler, PartyRoomChangedHandler>();
             services.AddSingleton<IEventHandler, QuestProgressUpdatedHandler>();
