@@ -16,5 +16,8 @@ namespace Application.Interface.Cache.WorldDomain
             int levelNumber);
         int GetFinalLevel(
             string runId);
+        int GetNextLevel(
+            string runId,
+            int level);
     }
 }

@@ -552,7 +552,8 @@ namespace Application.Service.WorldService
             Party party)
         {
             var oldRoomId = party.RoomSpatialID;
-            var roomDefinitionId = PickRoom(party.RunDefinitionID, party.CurrentLevel + 1);
+            int nextLevel = cacheProvider.Run.GetNextLevel(party.RunDefinitionID, party.CurrentLevel);
+            var roomDefinitionId = PickRoom(party.RunDefinitionID, nextLevel);
 
             // Downed players are revived and carried along
             foreach (var member in party.Members)
@@ -562,7 +563,7 @@ namespace Application.Service.WorldService
                     vitalService.RestoreVitalByRate(entity, AttributeType.Health, Constraint.PARTY_REVIVE_HEALTH_RATE);
             }
 
-            party.CurrentLevel++;
+            party.CurrentLevel = nextLevel;
             await MoveIntoNewRoomAsync(party, roomDefinitionId);
 
             // Progress is saved at every new level

@@ -10,6 +10,7 @@ namespace Infrastructure.Cache.WorldDomain
         private List<RunLevelDTO> levels = new();
         private Dictionary<(string RunId, int Level), List<string>> roomsByLevel = new();
         private Dictionary<string, int> finalLevels = new();
+        private Dictionary<string, List<int>> levelNumbers = new();
         #endregion
 
         #region Properties
@@ -31,11 +32,15 @@ namespace Infrastructure.Cache.WorldDomain
             var newFinalLevels = newLevels
                 .GroupBy(x => x.RunDefinitionID)
                 .ToDictionary(g => g.Key, g => g.Max(x => x.LevelNumber));
+            var newLevelNumbers = newLevels
+                .GroupBy(x => x.RunDefinitionID)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.LevelNumber).Distinct().OrderBy(x => x).ToList());
 
             runs = newRuns;
             levels = newLevels;
             roomsByLevel = newRoomsByLevel;
             finalLevels = newFinalLevels;
+            levelNumbers = newLevelNumbers;
         }
 
         public IReadOnlyCollection<RunDefinitionDTO> GetAll()
@@ -65,6 +70,14 @@ namespace Infrastructure.Cache.WorldDomain
             string runId)
         {
             return finalLevels.TryGetValue(runId, out var level) ? level : 0;
+        }
+
+        // Levels may skip numbers; 0 when none is above the given level
+        public int GetNextLevel(
+            string runId,
+            int level)
+        {
+            return levelNumbers.TryGetValue(runId, out var numbers) ? numbers.FirstOrDefault(x => x > level) : 0;
         }
         #endregion
     }
