@@ -58,6 +58,7 @@ namespace Application.Configuration
             services.AddSingleton<ResidencyService>();
             services.AddSingleton<RoomMigrationService>();
             services.AddSingleton<SessionUnloadScheduler>();
+            services.AddSingleton<TutorialService>();
             services.AddSingleton<WorldContext>();
 
             return services;

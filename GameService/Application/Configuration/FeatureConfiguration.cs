@@ -56,7 +56,10 @@ namespace Application.Configuration
 
             // GAME FEATURE
             services.AddScoped<IHandler<BackHomeCommand, SaveGameDTO>, BackHomeHandler>();
+            services.AddScoped<IHandler<BoardTutorialBoatCommand, SaveGameDTO>, BoardTutorialBoatHandler>();
             services.AddScoped<IHandler<BuyItemCommand>, BuyItemHandler>();
+            services.AddScoped<IHandler<CompleteTutorialStepCommand>, CompleteTutorialStepHandler>();
+            services.AddScoped<IHandler<FinishTutorialLandCommand, SaveGameDTO>, FinishTutorialLandHandler>();
             services.AddScoped<IHandler<CraftItemCommand>, CraftItemHandler>();
             services.AddScoped<IHandler<ChatCommand>, ChatHandler>();
             services.AddScoped<IHandler<DropItemCommand>, DropItemHandler>();

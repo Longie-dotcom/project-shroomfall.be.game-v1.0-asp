@@ -25,6 +25,7 @@ namespace Application.Feature.Connection.Handler
         private readonly ResidencyService residencyService;
         private readonly PartyService partyService;
         private readonly VitalService vitalService;
+        private readonly TutorialService tutorialService;
         #endregion
 
         #region Properties
@@ -36,7 +37,8 @@ namespace Application.Feature.Connection.Handler
             RoomMigrationService roomMigrationService,
             ResidencyService residencyService,
             PartyService partyService,
-            VitalService vitalService)
+            VitalService vitalService,
+            TutorialService tutorialService)
         {
             this.mapper = mapper;
             this.sessionManager = sessionManager;
@@ -44,6 +46,7 @@ namespace Application.Feature.Connection.Handler
             this.residencyService = residencyService;
             this.partyService = partyService;
             this.vitalService = vitalService;
+            this.tutorialService = tutorialService;
         }
 
         #region Methods
@@ -83,10 +86,10 @@ namespace Application.Feature.Connection.Handler
             if (DeathService.IsDowned(player))
                 vitalService.RestoreVitalByRate(player, AttributeType.Health, Constraint.PLAYER_RESPAWN_HEALTH_RATE);
 
-            // Migrate player to their Personal Room (Handles spawn points, network groups, etc.)
+            // Migrate player to their Personal Room, or their own tutorial room while the tutorial runs (Handles spawn points, network groups, etc.)
             var snapshot = await roomMigrationService.EnterRoomAsync(
                 player: player,
-                destinationRoomId: ownership.PersonalRoomID);
+                destinationRoomId: tutorialService.ResolveRoom(player, ownership));
 
             // Add session
             sessionManager.Add(command.UserID, player.ID);

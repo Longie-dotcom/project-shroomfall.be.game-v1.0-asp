@@ -10,6 +10,7 @@ using Contract.Common;
 using Contract.DTO.Definition.WorldDomain;
 using Contract.DTO.Feature.Connection.Command;
 using Contract.DTO.Feature.Game.Command;
+using Contract.Enum.EntityDomain;
 using Contract.Enum.WorldDomain;
 using Domain.DomainException;
 using Domain.Runtime.EntityDomain;
@@ -25,14 +26,37 @@ namespace GameUnitTests
     public class UC_CreateSession
     {
         private readonly Mock<IRoomCache> rooms = new();
+        private readonly World w = new();
+        private readonly Mock<IUnitOfWork> uow = new();
+        private readonly Mock<IEntitySnapshotRepository> repo = new();
+
+        public UC_CreateSession()
+        {
+            uow.Setup(u => u.GetRepository<IEntitySnapshotRepository>()).Returns(repo.Object);
+            repo.Setup(r => r.GetPlayerSnapshotByUserIdAsync("u1")).ReturnsAsync(new List<EntitySnapshot>());
+        }
+
         private CreateSessionHandler Sut
         {
             get
             {
                 var cache = new Mock<ICacheProvider>();
                 cache.Setup(c => c.Room).Returns(rooms.Object);
-                return new CreateSessionHandler(null!, cache.Object);
+                return new CreateSessionHandler(null!, cache.Object, uow.Object, w.Context);
             }
+        }
+
+        private static EntitySnapshot Session(string id, TutorialStep? step) => new()
+        {
+            ID = id,
+            DefinitionID = "witch",
+            Components = new() { new OwnershipSnapshot { UserID = "u1", Name = "Mira", TutorialStep = step } }
+        };
+
+        private Task<bool> Finished(params EntitySnapshot[] sessions)
+        {
+            repo.Setup(r => r.GetPlayerSnapshotByUserIdAsync("u1")).ReturnsAsync(sessions);
+            return Sut.HasFinishedTutorial("u1");
         }
 
         private void DefineRoom(string id, RoomType type, string? playerFrom)
@@ -85,6 +109,85 @@ namespace GameUnitTests
         {
             DefineRoom("witch-house", RoomType.PersonalSpace, null);
             await Assert.ThrowsAsync<BadRequest>(() => Create(Dto("witch-house", hair: new string('x', 65))));
+        }
+
+        [Fact]
+        public async Task UTCID06_N_FirstSessionEver_PlaysTutorial()
+        {
+            Assert.False(await Finished());
+        }
+
+        [Fact]
+        public async Task UTCID07_N_OnlyUnfinishedSessions_StillPlaysTutorial()
+        {
+            Assert.False(await Finished(Session("s1", TutorialStep.Story), Session("s2", TutorialStep.DefeatEnemies)));
+        }
+
+        [Fact]
+        public async Task UTCID08_N_AFinishedSession_SkipsTutorial()
+        {
+            Assert.True(await Finished(Session("s1", TutorialStep.Move), Session("s2", TutorialStep.Done)));
+        }
+
+        [Fact]
+        public async Task UTCID09_N_SessionFromBeforeTutorial_CountsAsFinished()
+        {
+            Assert.True(await Finished(Session("s1", null)));
+        }
+
+        [Fact]
+        public async Task UTCID10_N_LiveSession_UsesInMemoryStep()
+        {
+            // Saved at the story, but finished since in RAM
+            var ownership = new OwnershipInstance("u1", "room", tutorialStep: TutorialStep.Done);
+            w.Player.AddComponent(ownership);
+
+            Assert.True(await Finished(Session("p1", TutorialStep.Story)));
+        }
+    }
+
+    public class TutorialProgress
+    {
+        private static OwnershipInstance New(bool playsTutorial)
+        {
+            var o = new OwnershipInstance("u1", "room");
+            o.InitializeNew("Mira", DateTime.UtcNow, playsTutorial);
+            return o;
+        }
+
+        [Fact]
+        public void UTCID01_N_NewSessions_StartAtStoryOrDone()
+        {
+            Assert.Equal(TutorialStep.Story, New(true).TutorialStep);
+            Assert.Equal(TutorialStep.Done, New(false).TutorialStep);
+        }
+
+        [Fact]
+        public void UTCID02_N_CompletingCurrentStep_MovesToNext()
+        {
+            var o = New(true);
+            Assert.True(o.CompleteTutorialStep(TutorialStep.Story));
+            Assert.Equal(TutorialStep.Move, o.TutorialStep);
+        }
+
+        [Fact]
+        public void UTCID03_A_OutOfOrderOrRepeatedStep_IsIgnored()
+        {
+            var o = New(true);
+            Assert.False(o.CompleteTutorialStep(TutorialStep.Move));
+            Assert.True(o.CompleteTutorialStep(TutorialStep.Story));
+            Assert.False(o.CompleteTutorialStep(TutorialStep.Story));
+            Assert.Equal(TutorialStep.Move, o.TutorialStep);
+        }
+
+        [Fact]
+        public void UTCID04_N_LastStep_EndsAtDoneAndStays()
+        {
+            var o = new OwnershipInstance("u1", "room", tutorialStep: TutorialStep.VisitVillage);
+            Assert.True(o.CompleteTutorialStep(TutorialStep.VisitVillage));
+            Assert.Equal(TutorialStep.Done, o.TutorialStep);
+            Assert.False(o.CompleteTutorialStep(TutorialStep.Done));
+            Assert.Equal(TutorialStep.Done, o.TutorialStep);
         }
     }
 
@@ -180,6 +283,16 @@ namespace GameUnitTests
             var entry = Assert.Single(await Fetch(Cold("s1", null, null, null)));
             Assert.False(entry.IsNew);
             Assert.Null(entry.CreatedAt);
+            // Saved before the tutorial existed
+            Assert.Equal(TutorialStep.Done, entry.TutorialStep);
+        }
+
+        [Fact]
+        public async Task UTCID05_N_ColdSession_ReportsSavedTutorialStep()
+        {
+            var snapshot = Cold("s1", DateTime.UtcNow, null, null);
+            snapshot.GetComponent<OwnershipSnapshot>()!.TutorialStep = TutorialStep.MeetOldMan;
+            Assert.Equal(TutorialStep.MeetOldMan, Assert.Single(await Fetch(snapshot)).TutorialStep);
         }
 
         [Fact]

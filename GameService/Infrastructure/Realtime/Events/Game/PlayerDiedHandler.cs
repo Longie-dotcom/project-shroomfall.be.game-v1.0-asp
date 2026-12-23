@@ -52,8 +52,11 @@ namespace Infrastructure.Realtime.Events.Game
             if (ownership == null)
                 return;
 
-            // Respawn even when offline: LoadSession will then return the personal room on reconnect
-            var room = await roomMigrationService.EnterRoomAsync(player, ownership.PersonalRoomID);
+            // Respawn even when offline: LoadSession will then return the personal room on reconnect.
+            // A death in the tutorial respawns in the same tutorial room, so dying never skips the tutorial
+            var currentRoomId = player.GetComponent<TransformInstance>()?.RoomSpatialID;
+            var destinationRoomId = TutorialService.IsTutorialRoom(currentRoomId) ? currentRoomId! : ownership.PersonalRoomID;
+            var room = await roomMigrationService.EnterRoomAsync(player, destinationRoomId);
 
             var connectionId = connectionManager.Get(ownership.UserID);
             if (connectionId == null)

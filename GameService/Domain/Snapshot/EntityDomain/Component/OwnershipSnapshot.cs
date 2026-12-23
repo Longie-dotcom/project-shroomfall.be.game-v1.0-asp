@@ -13,5 +13,6 @@ namespace Domain.Snapshot.EntityDomain.Component
         public DateTime? CreatedAt { get; set; }
         public DateTime? LastLoadedAt { get; set; }
         public DateTime? LastSavedAt { get; set; }
+        public TutorialStep? TutorialStep { get; set; }
     }
 }

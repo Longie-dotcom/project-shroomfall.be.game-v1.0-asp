@@ -6,6 +6,7 @@ using Contract.DTO.Feature.Connection.Response;
 using Contract.DTO.Feature.Design.Command;
 using Contract.DTO.Feature.Design.Response;
 using Contract.DTO.Feature.Game.Command;
+using Contract.Enum.EntityDomain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -124,6 +125,46 @@ namespace API.Controllers
             );
 
             return NoContent();
+        }
+
+        [Authorize]
+        [HttpPost("tutorial/complete/{step}")]
+        public async Task<IActionResult> CompleteTutorialStep(
+            [FromRoute] TutorialStep step)
+        {
+            var (userId, googleId, role) = ClaimReader.GetIdentity(User);
+
+            await dispatcher.Send<CompleteTutorialStepCommand>(
+                new CompleteTutorialStepCommand(userId, step)
+            );
+
+            return NoContent();
+        }
+
+        [Authorize]
+        [HttpPost("tutorial/board-boat")]
+        public async Task<IActionResult> BoardTutorialBoat()
+        {
+            var (userId, googleId, role) = ClaimReader.GetIdentity(User);
+
+            var snapshot = await dispatcher.Send<BoardTutorialBoatCommand, SaveGameDTO>(
+                new BoardTutorialBoatCommand(userId)
+            );
+
+            return Ok(snapshot);
+        }
+
+        [Authorize]
+        [HttpPost("tutorial/finish-land")]
+        public async Task<IActionResult> FinishTutorialLand()
+        {
+            var (userId, googleId, role) = ClaimReader.GetIdentity(User);
+
+            var snapshot = await dispatcher.Send<FinishTutorialLandCommand, SaveGameDTO>(
+                new FinishTutorialLandCommand(userId)
+            );
+
+            return Ok(snapshot);
         }
 
         [Authorize]

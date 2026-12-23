@@ -1,4 +1,5 @@
 ﻿using Application.Interface.Cache;
+using Contract.Enum.EntityDomain;
 using Contract.Common;
 using Domain.Abstraction;
 using Domain.DomainException;
@@ -215,7 +216,8 @@ namespace Application.Service.WorldService.Factory.Component
                 snapshot.Gender,
                 snapshot.CreatedAt,
                 snapshot.LastLoadedAt,
-                snapshot.LastSavedAt);
+                snapshot.LastSavedAt,
+                snapshot.TutorialStep ?? TutorialStep.Done);
         }
 
         private ProjectileInstance CreateProjectile(

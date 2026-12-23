@@ -6,6 +6,7 @@ using Application.Service.WorldService;
 using Contract.Common;
 using Contract.DTO.Feature.Connection.Response;
 using Contract.DTO.Runtime.EntityDomain.Component;
+using Contract.Enum.EntityDomain;
 using Domain.Runtime.EntityDomain.Component;
 using Domain.Snapshot.EntityDomain.Component;
 
@@ -58,7 +59,8 @@ namespace Application.Feature.Connection.Handler
                         CreatedAt = liveOwnership?.CreatedAt,
                         // Only stamped when written to the database, so this is the real last save
                         LastSavedAt = liveOwnership?.LastSavedAt,
-                        IsNew = IsNew(liveOwnership?.CreatedAt, liveOwnership?.LastLoadedAt)
+                        IsNew = IsNew(liveOwnership?.CreatedAt, liveOwnership?.LastLoadedAt),
+                        TutorialStep = liveOwnership?.TutorialStep ?? TutorialStep.Done
                     });
                 }
                 else
@@ -75,7 +77,8 @@ namespace Application.Feature.Connection.Handler
                         PlayerDefinitionID = snapshot.DefinitionID,
                         CreatedAt = coldOwnership?.CreatedAt,
                         LastSavedAt = coldOwnership?.LastSavedAt,
-                        IsNew = IsNew(coldOwnership?.CreatedAt, coldOwnership?.LastLoadedAt)
+                        IsNew = IsNew(coldOwnership?.CreatedAt, coldOwnership?.LastLoadedAt),
+                        TutorialStep = coldOwnership?.TutorialStep ?? TutorialStep.Done
                     });
                 }
             }
@@ -88,7 +91,6 @@ namespace Application.Feature.Connection.Handler
             return result;
         }
 
-        // Sessions from before dates were recorded have no CreatedAt and never count as new
         private static bool IsNew(
             DateTime? createdAt,
             DateTime? lastLoadedAt)

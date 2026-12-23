@@ -20,6 +20,7 @@ namespace Domain.Runtime.EntityDomain.Component
         public DateTime? CreatedAt { get; private set; }
         public DateTime? LastLoadedAt { get; private set; }
         public DateTime? LastSavedAt { get; private set; }
+        public TutorialStep TutorialStep { get; private set; }
         #endregion
 
         public OwnershipInstance(
@@ -30,7 +31,8 @@ namespace Domain.Runtime.EntityDomain.Component
             Gender gender = Gender.Unspecified,
             DateTime? createdAt = null,
             DateTime? lastLoadedAt = null,
-            DateTime? lastSavedAt = null) : base(Guid.Empty)
+            DateTime? lastSavedAt = null,
+            TutorialStep tutorialStep = TutorialStep.Done) : base(Guid.Empty)
         {
             UserID = userID;
             PersonalRoomID = personalRoomID;
@@ -40,6 +42,7 @@ namespace Domain.Runtime.EntityDomain.Component
             CreatedAt = createdAt;
             LastLoadedAt = lastLoadedAt;
             LastSavedAt = lastSavedAt;
+            TutorialStep = tutorialStep;
         }
 
         #region Methods
@@ -67,13 +70,24 @@ namespace Domain.Runtime.EntityDomain.Component
             Gender = gender;
         }
 
-        // A brand new session: its name and the moment it was made
         public void InitializeNew(
             string name,
-            DateTime createdAt)
+            DateTime createdAt,
+            bool playsTutorial = false)
         {
             Name = ValidateName(name);
             CreatedAt = createdAt;
+            TutorialStep = playsTutorial ? TutorialStep.Story : TutorialStep.Done;
+        }
+
+        public bool CompleteTutorialStep(
+            TutorialStep step)
+        {
+            if (TutorialStep != step || step == TutorialStep.Done)
+                return false;
+
+            TutorialStep = step + 1;
+            return true;
         }
 
         public void MarkLoaded(

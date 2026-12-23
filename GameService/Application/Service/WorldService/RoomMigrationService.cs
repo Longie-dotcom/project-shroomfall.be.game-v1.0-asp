@@ -150,6 +150,10 @@ namespace Application.Service.WorldService
             // Release the room residency lease
             await residencyService.PlayerLeaveRoomAsync(roomId, player.ID);
 
+            // A tutorial room belongs to this player alone and is never saved; the next load builds a fresh one
+            if (TutorialService.IsTutorialRoom(roomId))
+                await residencyService.DestroyRoom(roomId);
+
             // Save the frozen player to cold storage; EntityPersistence is scoped (it holds a unit of work), this service is a singleton
             using var scope = scopeFactory.CreateScope();
             await scope.ServiceProvider.GetRequiredService<EntityPersistence>().SaveManyAsync(new List<EntityInstance> { player });

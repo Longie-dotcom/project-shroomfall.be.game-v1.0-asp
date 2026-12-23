@@ -153,7 +153,9 @@ namespace Application.Service.MetaService
                 return;
             }
 
-            ApplyPenalty(player, dropInWorld: true);
+            // The tutorial teaches the fight: no money or item loss (the class weapon could drop)
+            if (!TutorialService.IsTutorialRoom(player.GetComponent<TransformInstance>()?.RoomSpatialID))
+                ApplyPenalty(player, dropInWorld: true);
 
             // Restore health
             vitalService.RestoreVitalByRate(player, AttributeType.Health, Constraint.PLAYER_RESPAWN_HEALTH_RATE);
