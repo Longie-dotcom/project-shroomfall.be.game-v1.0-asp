@@ -1,18 +1,14 @@
 ﻿using Application.Feature.Abstraction;
 using Application.Feature.Connection.Command;
 using Application.Interface.Cache;
-using Application.Interface.Repository;
-using Application.Interface.Repository.Base;
 using Application.Service.WorldService;
 using Application.Service.WorldService.Creation;
 using Contract;
 using Contract.Common;
 using Contract.DTO.Feature.Game.Command;
-using Contract.Enum.EntityDomain;
 using Contract.Enum.WorldDomain;
 using Domain.DomainException;
 using Domain.Runtime.EntityDomain.Component;
-using Domain.Snapshot.EntityDomain.Component;
 using ResponseCode;
 
 namespace Application.Feature.Connection.Handler
@@ -22,8 +18,6 @@ namespace Application.Feature.Connection.Handler
         #region Attributes
         private readonly InitializationService initializationService;
         private readonly ICacheProvider cacheProvider;
-        private readonly IUnitOfWork nonRelational;
-        private readonly WorldContext worldContext;
         #endregion
 
         #region Properties
@@ -31,26 +25,19 @@ namespace Application.Feature.Connection.Handler
 
         public CreateSessionHandler(
             InitializationService initializationService,
-            ICacheProvider cacheProvider,
-            IUnitOfWork nonRelational,
-            WorldContext worldContext)
+            ICacheProvider cacheProvider)
         {
             this.initializationService = initializationService;
             this.cacheProvider = cacheProvider;
-            this.nonRelational = nonRelational;
-            this.worldContext = worldContext;
         }
 
         #region Methods
-        public async Task Handle(
+        public Task Handle(
             CreateSessionCommand command)
         {
             var dto = command.DTO;
             ValidateStartRoom(dto.RoomDefinitionID);
             ValidateAppearance(dto.Appearance);
-
-            // Only an account's first adventure plays the tutorial
-            bool playsTutorial = !await HasFinishedTutorial(command.UserID);
 
             initializationService.InitializeRoom(
                 roomDefinitionId: dto.RoomDefinitionID,
@@ -60,7 +47,7 @@ namespace Application.Feature.Connection.Handler
                 configurePlayer: player =>
                 {
                     // Throws on a bad name before anything is registered or saved
-                    player.GetComponent<OwnershipInstance>()?.InitializeNew(dto.PlayerName, DateTime.UtcNow, playsTutorial);
+                    player.GetComponent<OwnershipInstance>()?.InitializeNew(dto.PlayerName, DateTime.UtcNow);
 
                     var appearance = player.GetComponent<AppearanceInstance>();
                     if (appearance == null)
@@ -70,26 +57,10 @@ namespace Application.Feature.Connection.Handler
                     appearance.UpdateSkinColor(new HSV(a.SkinColor.H, a.SkinColor.S, a.SkinColor.V));
                     appearance.UpdateLayers(a.HairID?.Trim(), a.ShirtID?.Trim(), a.PantID?.Trim(), a.ShoeID?.Trim(), a.AccessoryID?.Trim());
                 });
+
+            return Task.CompletedTask;
         }
 
-        // Sessions saved before the tutorial existed count as finished, so existing players skip it
-        public async Task<bool> HasFinishedTutorial(
-            string userId)
-        {
-            var snapshots = await nonRelational.GetRepository<IEntitySnapshotRepository>().GetPlayerSnapshotByUserIdAsync(userId);
-
-            return snapshots.Any(snapshot =>
-            {
-                // A session in RAM may be ahead of its last save
-                var step = worldContext.GetEntity(snapshot.ID)?.GetComponent<OwnershipInstance>()?.TutorialStep
-                    ?? snapshot.GetComponent<OwnershipSnapshot>()?.TutorialStep
-                    ?? TutorialStep.Done;
-
-                return step == TutorialStep.Done;
-            });
-        }
-
-        // Only personal rooms that spawn a new player can start a session; the room decides the class
         private void ValidateStartRoom(
             string roomDefinitionId)
         {

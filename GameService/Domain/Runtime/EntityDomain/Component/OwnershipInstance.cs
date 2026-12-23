@@ -72,12 +72,11 @@ namespace Domain.Runtime.EntityDomain.Component
 
         public void InitializeNew(
             string name,
-            DateTime createdAt,
-            bool playsTutorial = false)
+            DateTime createdAt)
         {
             Name = ValidateName(name);
             CreatedAt = createdAt;
-            TutorialStep = playsTutorial ? TutorialStep.Story : TutorialStep.Done;
+            TutorialStep = TutorialStep.Story;
         }
 
         public bool CompleteTutorialStep(
