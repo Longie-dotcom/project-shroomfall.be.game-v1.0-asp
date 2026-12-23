@@ -69,7 +69,7 @@ namespace Application.Service.WorldService
             var roomSnapshot = await residencyService.EnsureRoomLoaded(destinationRoomId);
 
             // Ensure player loaded
-            residencyService.EnsurePlayerResident(player);
+            residencyService.EnsurePlayerResident(player, destinationRoomId);
 
             // Restore old room id
             var oldRoomId = transform.RoomSpatialID;

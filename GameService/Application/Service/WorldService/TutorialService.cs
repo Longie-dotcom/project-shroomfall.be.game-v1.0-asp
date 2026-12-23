@@ -116,21 +116,6 @@ namespace Application.Service.WorldService
                 .Any(e => cacheProvider.Entity.Get(e.DefinitionID)?.Type == EntityType.Creature);
         }
 
-        public bool IsOnExit(
-            EntityInstance player,
-            string roomDefinitionId)
-        {
-            var transform = GetTransformIn(player, roomDefinitionId);
-            if (transform == null)
-                return false;
-
-            var cell = cacheProvider.Room.GetTopCell(
-                roomDefinitionId,
-                (int)MathF.Floor(transform.Position.X),
-                (int)MathF.Floor(transform.Position.Y));
-            return cell?.Type == CellType.Exit;
-        }
-
         public Task DestroyRoomAsync(
             string roomSpatialId)
         {

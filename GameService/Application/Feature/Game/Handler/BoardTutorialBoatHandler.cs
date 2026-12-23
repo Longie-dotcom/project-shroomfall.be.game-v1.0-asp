@@ -66,11 +66,6 @@ namespace Application.Feature.Game.Handler
                     ApplicationCode.GameHandlerCode.TutorialStepInvalid,
                     $"User {command.UserID} cannot board the boat while on tutorial step {ownership.TutorialStep}");
 
-            if (!tutorialService.IsOnExit(player, TutorialService.HOME_ROOM_DEFINITION_ID))
-                throw new BadRequest(
-                    ApplicationCode.GameHandlerCode.TutorialNotOnBoat,
-                    $"User {command.UserID} is not standing on the boat");
-
             var homeRoomId = player.GetComponent<TransformInstance>()!.RoomSpatialID;
             ownership.CompleteTutorialStep(TutorialStep.BoardBoat);
 

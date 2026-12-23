@@ -2,14 +2,13 @@ using Application.Feature.Game.Command;
 using Application.Feature.Game.Handler;
 using Application.Interface.Cache;
 using Application.Interface.Cache.EntityDomain;
-using Application.Interface.Cache.WorldDomain;
+using Application.Interface.Realtime.Events;
+using Application.Interface.Utility;
 using Application.Service.WorldService;
 using Contract;
 using Contract.Common;
 using Contract.DTO.Definition.EntityDomain.Component;
-using Contract.DTO.Definition.WorldDomain;
 using Contract.Enum.EntityDomain;
-using Contract.Enum.WorldDomain;
 using Domain.DomainException;
 using Domain.Runtime.EntityDomain;
 using Domain.Runtime.EntityDomain.Component;
@@ -51,6 +50,27 @@ namespace GameUnitTests
             var ownership = new OwnershipInstance("u1", "PLAYER_ROOM_u1");
 
             Assert.Equal("PLAYER_ROOM_u1", service.ResolveRoom(w.Player, ownership));
+        }
+
+        // First load of a new session: saved in the personal room, which is not in memory, while only the tutorial room is
+        [Theory]
+        [InlineData(false, "tutorial")]
+        [InlineData(true, "personal")]
+        public void UTCID04_N_PlayerJoinsWorld_FromALoadedRoom(bool personalRoomLoaded, string expectedRoom)
+        {
+            var world = new Domain.Runtime.WorldDomain.World();
+            world.AddRoom(new RoomSpatial("tutorial", TutorialService.HOME_ROOM_DEFINITION_ID, null));
+            if (personalRoomLoaded)
+                world.AddRoom(new RoomSpatial("personal", "archer-house", null));
+
+            var context = new WorldContext(Mock.Of<ITelemetryQueue>(), world, world, world);
+            var player = new EntityInstance("p1", "archer");
+            player.AddComponent(new TransformInstance("personal", 1, new Vector2(3, 4)));
+
+            new ResidencyService(Mock.Of<ITelemetryQueue>(), Mock.Of<IEventBus>(), context, null!).EnsurePlayerResident(player, "tutorial");
+
+            Assert.Same(player, world.GetEntity("p1"));
+            Assert.Equal(expectedRoom, player.GetComponent<TransformInstance>()!.RoomSpatialID);
         }
     }
 
@@ -103,68 +123,15 @@ namespace GameUnitTests
 
     public class UC_BoardTutorialBoat
     {
-        private const string HomeRoomId = "tutorial_tutorial-home_p1";
-        private readonly World w = new();
-        private readonly Mock<IRoomCache> rooms = new();
-        private readonly OwnershipInstance ownership;
-
-        public UC_BoardTutorialBoat()
-        {
-            ownership = new OwnershipInstance("u1", "room", tutorialStep: TutorialStep.BoardBoat);
-            w.Player.AddComponent(ownership);
-            w.Query.Setup(q => q.GetRoom(HomeRoomId)).Returns(new RoomSpatial(HomeRoomId, TutorialService.HOME_ROOM_DEFINITION_ID, null));
-        }
-
-        private TutorialService Tutorial
-        {
-            get
-            {
-                var cache = new Mock<ICacheProvider>();
-                cache.Setup(c => c.Room).Returns(rooms.Object);
-                return new TutorialService(null!, null!, w.Context, cache.Object);
-            }
-        }
-
-        // The migration is never reached in these cases: every one fails a check first
-        private Task Board() =>
-            new BoardTutorialBoatHandler(null!, w.Sessions.Object, w.Context, null!, Tutorial).Handle(new BoardTutorialBoatCommand("u1"));
-
-        private void StandAt(float x, float y, CellType cell)
-        {
-            w.Player.AddComponent(new TransformInstance(HomeRoomId, 0, new Vector2(x, y)));
-            rooms.Setup(r => r.GetTopCell(TutorialService.HOME_ROOM_DEFINITION_ID, (int)MathF.Floor(x), (int)MathF.Floor(y)))
-                .Returns(new CellDTO { Type = cell });
-        }
-
         [Fact]
-        public void UTCID01_N_OnExitTile_CountsAsOnBoat()
+        public async Task UTCID01_A_WrongStep_IsRejected()
         {
-            StandAt(3.5f, -2.2f, CellType.Exit);
-            Assert.True(Tutorial.IsOnExit(w.Player, TutorialService.HOME_ROOM_DEFINITION_ID));
-        }
+            var w = new World();
+            w.Player.AddComponent(new OwnershipInstance("u1", "room", tutorialStep: TutorialStep.Move));
 
-        [Fact]
-        public async Task UTCID02_A_NotOnBoat_IsRejected()
-        {
-            StandAt(1f, 1f, CellType.Walkable);
-            await Assert.ThrowsAsync<BadRequest>(Board);
-            Assert.Equal(TutorialStep.BoardBoat, ownership.TutorialStep);
-        }
-
-        [Fact]
-        public async Task UTCID03_A_WrongStep_IsRejected()
-        {
-            StandAt(3.5f, -2.2f, CellType.Exit);
-            ownership.CompleteTutorialStep(TutorialStep.BoardBoat);
-            await Assert.ThrowsAsync<BadRequest>(Board);
-        }
-
-        [Fact]
-        public void UTCID04_A_ExitOutsideTutorialRoom_DoesNotCount()
-        {
-            w.Player.AddComponent(new TransformInstance("village", 0, new Vector2(0, 0)));
-            rooms.Setup(r => r.GetTopCell(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>())).Returns(new CellDTO { Type = CellType.Exit });
-            Assert.False(Tutorial.IsOnExit(w.Player, TutorialService.HOME_ROOM_DEFINITION_ID));
+            // Rejected before the tutorial service or the migration is reached
+            var handler = new BoardTutorialBoatHandler(null!, w.Sessions.Object, w.Context, null!, null!);
+            await Assert.ThrowsAsync<BadRequest>(() => handler.Handle(new BoardTutorialBoatCommand("u1")));
         }
     }
 

@@ -167,10 +167,16 @@ namespace Application.Service.WorldService
         }
 
         public void EnsurePlayerResident(
-            EntityInstance player)
+            EntityInstance player,
+            string destinationRoomId)
         {
             if (worldContext.GetEntity(player.ID) != null)
                 return;
+
+            // The room they were saved in may not be loaded (eg: a new session is saved in its personal room but starts in the tutorial): appear in the destination
+            var transform = player.GetComponent<TransformInstance>();
+            if (transform != null && worldContext.GetRoom(transform.RoomSpatialID) == null)
+                transform.ChangeRoom(destinationRoomId, transform.Position, transform.LayerZ);
 
             worldContext.AddEntity(player);
         }
