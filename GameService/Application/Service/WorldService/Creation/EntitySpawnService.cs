@@ -1,11 +1,8 @@
 ﻿using Application.Interface.Cache;
 using Application.Interface.Realtime.Events;
 using Application.Interface.Realtime.Events.Game;
-using Application.Interface.Utility;
 using Application.Service.EntityService;
 using Application.Service.WorldService.Factory;
-using Application.System.Abstraction;
-using Application.System.Queue;
 using Contract;
 using Contract.Common;
 using Contract.DTO.Definition.WorldDomain;
@@ -110,10 +107,9 @@ namespace Application.Service.WorldService.Creation
         }
     }
 
-    public class EntitySpawnService : ITickService
+    public class EntitySpawnService
     {
         #region Attributes
-        private const float POPULATION_TICK_PER_SECOND = 3f; // spawn cooldown: missing entities come back on the next check
         private const int SPAWN_CELL_ATTEMPTS = 5;
 
         private readonly IEventBus eventBus;
@@ -121,9 +117,6 @@ namespace Application.Service.WorldService.Creation
         private readonly EntityInstanceFactory entityInstanceFactory;
         private readonly ICacheProvider cacheProvider;
         private readonly CollisionService collisionService;
-        private readonly ITelemetryQueue telemetryQueue;
-
-        private float populationAccumulator;
         #endregion
 
         #region Properties
@@ -134,74 +127,16 @@ namespace Application.Service.WorldService.Creation
             WorldContext worldContext,
             EntityInstanceFactory entityInstanceFactory,
             ICacheProvider cacheProvider,
-            CollisionService collisionService,
-            ITelemetryQueue telemetryQueue)
+            CollisionService collisionService)
         {
             this.eventBus = eventBus;
             this.worldContext = worldContext;
             this.entityInstanceFactory = entityInstanceFactory;
             this.cacheProvider = cacheProvider;
             this.collisionService = collisionService;
-            this.telemetryQueue = telemetryQueue;
         }
 
         #region Methods
-        public void Tick(
-            float dt,
-            CommandBuffer commandBuffer)
-        {
-            populationAccumulator += dt;
-            if (populationAccumulator < POPULATION_TICK_PER_SECOND)
-                return;
-
-            populationAccumulator = 0;
-
-            // shortcut: counts by (room, definition), two environment rules with the same definition in one room share a count; tag entities with SpawnRuleID if that happens
-            var population = worldContext.GetEntities()
-                .GroupBy(e => (e.GetComponent<TransformInstance>()?.RoomSpatialID, e.DefinitionID))
-                .ToDictionary(g => g.Key, g => g.Count());
-
-            // Loaded rooms only, cold rooms keep their snapshot population until reloaded
-            foreach (var room in worldContext.GetRooms().ToList())
-            {
-                foreach (var rule in cacheProvider.Room.GetSpawnRules(room.DefinitionID))
-                {
-                    if (rule.Type != SpawnRuleType.Environment)
-                        continue;
-
-                    population.TryGetValue((room.ID, rule.EntityDefinitionID), out var alive);
-
-                    // Refill every missing slot so the room is back at max after each cooldown
-                    for (int i = alive; i < rule.MaxCount; i++)
-                    {
-                        try
-                        {
-                            var (position, layerZ) = ResolveRulePosition(room.DefinitionID, rule);
-
-                            Spawn(
-                                new WorldEntityCreateContext(
-                                    $"{Guid.NewGuid()}_{rule.EntityDefinitionID}",
-                                    rule.EntityDefinitionID,
-                                    room.ID,
-                                    layerZ,
-                                    position),
-                                resolvePosition: true);
-                        }
-                        catch (InternalException ex)
-                        {
-                            telemetryQueue.EnqueueAlert(
-                                ex.Code,
-                                ex.Message,
-                                TelemetrySeverity.Error);
-
-                            // Retry this rule on the next check instead of alerting once per missing slot
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-
         public (Vector2 position, int layerZ) ResolveRulePosition(
             string roomDefinitionId,
             EntitySpawnRuleDTO rule)
@@ -223,8 +158,7 @@ namespace Application.Service.WorldService.Creation
         }
 
         public void Spawn(
-            WorldEntityCreateContext context,
-            bool resolvePosition = false)
+            WorldEntityCreateContext context)
         {
             var entity = entityInstanceFactory.Create(context);
             if (entity == null)
@@ -237,25 +171,6 @@ namespace Application.Service.WorldService.Creation
                 throw new InternalException(
                     ApplicationCode.EntitySpawnServiceCode.ActivateTransformMissing,
                     $"Cannot activate entity {entity.ID} without a Transform component.");
-
-            // Snap to the nearest free spot so refills never overlap live entities
-            var collision = entity.GetComponent<CollisionInstance>();
-            var room = worldContext.GetRoom(context.RoomSpatialID);
-            if (resolvePosition && collision != null && room != null)
-            {
-                collisionService.SpawnAtNearestValidPosition(
-                    new CollisionBody(
-                        entity.ID,
-                        room.ID,
-                        transform.Position,
-                        collision.CollisionOffset,
-                        transform.LayerZ,
-                        collision.CollisionShape,
-                        collision.Layer,
-                        collision.Mask),
-                    transform,
-                    room.DefinitionID);
-            }
 
             Activate(entity, transform, context);
         }

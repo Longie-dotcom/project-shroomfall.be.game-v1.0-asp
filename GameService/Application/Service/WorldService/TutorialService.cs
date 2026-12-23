@@ -44,8 +44,8 @@ namespace Application.Service.WorldService
         {
             return step switch
             {
-                TutorialStep.Story or TutorialStep.Move or TutorialStep.BoardBoat => HOME_ROOM_DEFINITION_ID,
-                TutorialStep.MeetOldMan or TutorialStep.DefeatEnemies => LAND_ROOM_DEFINITION_ID,
+                <= TutorialStep.BoardBoat => HOME_ROOM_DEFINITION_ID,
+                <= TutorialStep.BackHome => LAND_ROOM_DEFINITION_ID,
                 _ => null
             };
         }

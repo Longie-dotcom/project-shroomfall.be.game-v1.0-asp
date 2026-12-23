@@ -183,8 +183,8 @@ namespace GameUnitTests
         [Fact]
         public void UTCID04_N_LastStep_EndsAtDoneAndStays()
         {
-            var o = new OwnershipInstance("u1", "room", tutorialStep: TutorialStep.VisitVillage);
-            Assert.True(o.CompleteTutorialStep(TutorialStep.VisitVillage));
+            var o = new OwnershipInstance("u1", "room", tutorialStep: TutorialStep.VisitTravelBoard);
+            Assert.True(o.CompleteTutorialStep(TutorialStep.VisitTravelBoard));
             Assert.Equal(TutorialStep.Done, o.TutorialStep);
             Assert.False(o.CompleteTutorialStep(TutorialStep.Done));
             Assert.Equal(TutorialStep.Done, o.TutorialStep);

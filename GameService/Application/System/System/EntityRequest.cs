@@ -1,7 +1,6 @@
 ﻿using Application.Service.EntityService;
 using Application.Service.MetaService;
 using Application.Service.WorldService;
-using Application.Service.WorldService.Creation;
 using Application.System.Queue;
 
 namespace Application.System.System
@@ -17,7 +16,6 @@ namespace Application.System.System
         private readonly ItemService itemService;
         private readonly CharacteristicService characteristicService;
         private readonly ResidencyService residencyService;
-        private readonly EntitySpawnService entitySpawnService;
         private readonly PartyService partyService;
         #endregion
 
@@ -33,7 +31,6 @@ namespace Application.System.System
             ItemService itemService,
             CharacteristicService characteristicService,
             ResidencyService residencyService,
-            EntitySpawnService entitySpawnService,
             PartyService partyService)
         {
             this.effectService = effectService;
@@ -44,7 +41,6 @@ namespace Application.System.System
             this.itemService = itemService;
             this.characteristicService = characteristicService;
             this.residencyService = residencyService;
-            this.entitySpawnService = entitySpawnService;
             this.partyService = partyService;
         }
 
@@ -60,7 +56,6 @@ namespace Application.System.System
             lifetimeService.Tick(dt, commandBuffer);
             itemService.Tick(dt, commandBuffer);
             characteristicService.Tick(dt, commandBuffer);
-            entitySpawnService.Tick(dt, commandBuffer);
             
             await residencyService.Tick(dt);
             await partyService.Tick(dt);

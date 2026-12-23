@@ -26,6 +26,8 @@ namespace GameUnitTests
         [InlineData(TutorialStep.BoardBoat, TutorialService.HOME_ROOM_DEFINITION_ID)]
         [InlineData(TutorialStep.MeetOldMan, TutorialService.LAND_ROOM_DEFINITION_ID)]
         [InlineData(TutorialStep.DefeatEnemies, TutorialService.LAND_ROOM_DEFINITION_ID)]
+        [InlineData(TutorialStep.UseEnergyPotion, TutorialService.LAND_ROOM_DEFINITION_ID)]
+        [InlineData(TutorialStep.BackHome, TutorialService.LAND_ROOM_DEFINITION_ID)]
         [InlineData(TutorialStep.VisitVillage, null)]
         [InlineData(TutorialStep.Done, null)]
         public void UTCID01_N_EachStep_PlaysInItsRoom(TutorialStep step, string? expected)
@@ -86,7 +88,8 @@ namespace GameUnitTests
         }
 
         private Task Complete(TutorialStep step) =>
-            new CompleteTutorialStepHandler(w.Sessions.Object, w.Context).Handle(new CompleteTutorialStepCommand("u1", step));
+            new CompleteTutorialStepHandler(w.Sessions.Object, new TutorialService(null!, null!, w.Context, Mock.Of<ICacheProvider>()))
+                .Handle(new CompleteTutorialStepCommand("u1", step));
 
         [Fact]
         public async Task UTCID01_N_StoryThenMove_Advance()
@@ -155,8 +158,10 @@ namespace GameUnitTests
             tutorial = new TutorialService(null!, null!, w.Context, cache.Object);
         }
 
-        private Task Meet() =>
-            new CompleteTutorialStepHandler(w.Sessions.Object, w.Context).Handle(new CompleteTutorialStepCommand("u1", TutorialStep.MeetOldMan));
+        private Task Complete(TutorialStep step) =>
+            new CompleteTutorialStepHandler(w.Sessions.Object, tutorial).Handle(new CompleteTutorialStepCommand("u1", step));
+
+        private Task Meet() => Complete(TutorialStep.MeetOldMan);
 
         // Every case below fails a check before the room migration
         private Task Finish() =>
@@ -178,13 +183,15 @@ namespace GameUnitTests
         }
 
         [Fact]
-        public async Task UTCID05_A_FinishingBeforeMeeting_IsRejected()
+        public async Task UTCID05_A_FinishingBeforeBackHome_IsRejected()
         {
+            await Meet();
             await Assert.ThrowsAsync<BadRequest>(Finish);
+            await Assert.ThrowsAsync<BadRequest>(() => Complete(TutorialStep.BackHome));
         }
 
         [Fact]
-        public async Task UTCID06_A_FinishingWithCreaturesLeft_IsRejected()
+        public async Task UTCID06_A_DefeatWithCreaturesLeft_IsRejected()
         {
             await Meet();
             var shroom = new EntityInstance("s1", "fire-shroom");
@@ -192,9 +199,19 @@ namespace GameUnitTests
             w.Query.Setup(q => q.GetEntities()).Returns(new[] { w.Player, shroom });
             entities.Setup(e => e.Get("fire-shroom")).Returns(new EntityDefinitionDTO { Id = "fire-shroom", Type = EntityType.Creature });
 
-            var ex = await Assert.ThrowsAsync<BadRequest>(Finish);
+            var ex = await Assert.ThrowsAsync<BadRequest>(() => Complete(TutorialStep.DefeatEnemies));
             Assert.Equal(ResponseCode.ApplicationCode.GameHandlerCode.TutorialEnemiesRemaining, ex.Code);
             Assert.Equal(TutorialStep.DefeatEnemies, ownership.TutorialStep);
+        }
+
+        [Fact]
+        public async Task UTCID08_N_LandSteps_LeadToBackHome()
+        {
+            w.Query.Setup(q => q.GetEntities()).Returns(new[] { w.Player });
+            for (var step = TutorialStep.MeetOldMan; step < TutorialStep.BackHome; step++)
+                await Complete(step);
+
+            Assert.Equal(TutorialStep.BackHome, ownership.TutorialStep);
         }
 
         [Fact]

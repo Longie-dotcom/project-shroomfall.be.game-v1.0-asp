@@ -42,18 +42,13 @@ namespace Application.Feature.Game.Handler
             var (player, ownership) = tutorialService.GetPlayer(sessionManager, command.UserID);
 
             var transform = tutorialService.GetTransformIn(player, TutorialService.LAND_ROOM_DEFINITION_ID);
-            if (ownership.TutorialStep != TutorialStep.DefeatEnemies || transform == null)
+            if (ownership.TutorialStep != TutorialStep.BackHome || transform == null)
                 throw new BadRequest(
                     ApplicationCode.GameHandlerCode.TutorialStepInvalid,
                     $"User {command.UserID} cannot finish the tutorial land on tutorial step {ownership.TutorialStep}");
 
-            if (tutorialService.HasCreatures(transform.RoomSpatialID))
-                throw new BadRequest(
-                    ApplicationCode.GameHandlerCode.TutorialEnemiesRemaining,
-                    $"User {command.UserID} still has creatures left in the tutorial land");
-
             var landRoomId = transform.RoomSpatialID;
-            ownership.CompleteTutorialStep(TutorialStep.DefeatEnemies);
+            ownership.CompleteTutorialStep(TutorialStep.BackHome);
 
             var room = await roomMigrationService.EnterRoomAsync(
                 player: player,

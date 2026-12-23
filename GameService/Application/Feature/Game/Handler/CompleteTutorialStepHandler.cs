@@ -13,7 +13,7 @@ namespace Application.Feature.Game.Handler
     {
         #region Attributes
         private readonly ISessionManager sessionManager;
-        private readonly WorldContext worldContext;
+        private readonly TutorialService tutorialService;
         #endregion
 
         #region Properties
@@ -21,39 +21,30 @@ namespace Application.Feature.Game.Handler
 
         public CompleteTutorialStepHandler(
             ISessionManager sessionManager,
-            WorldContext worldContext)
+            TutorialService tutorialService)
         {
             this.sessionManager = sessionManager;
-            this.worldContext = worldContext;
+            this.tutorialService = tutorialService;
         }
 
         #region Methods
         public Task Handle(
             CompleteTutorialStepCommand command)
         {
-            var playerInstanceId = sessionManager.Get(command.UserID);
-            if (playerInstanceId == null)
-                throw new InternalException(
-                    ApplicationCode.GameHandlerCode.TutorialSessionNotFound,
-                    $"Session missing for user ID: {command.UserID}");
-
-            var player = worldContext.GetEntity(playerInstanceId);
-            if (player == null)
-                throw new InternalException(
-                    ApplicationCode.GameHandlerCode.TutorialPlayerInstanceNotFound,
-                    $"Player runtime instance missing for ID: {playerInstanceId}");
-
-            var ownership = player.GetComponent<OwnershipInstance>();
-            if (ownership == null)
-                throw new InternalException(
-                    ApplicationCode.GameHandlerCode.TutorialOwnershipMissing,
-                    $"Player {playerInstanceId} has no OwnershipInstance");
+            var (player, ownership) = tutorialService.GetPlayer(sessionManager, command.UserID);
 
             // A step already behind the player is a harmless retry; one ahead of them would skip the tutorial
-            if (command.Step is not (TutorialStep.Story or TutorialStep.Move or TutorialStep.MeetOldMan) || ownership.TutorialStep < command.Step)
+            if (command.Step is TutorialStep.BoardBoat or TutorialStep.BackHome || ownership.TutorialStep < command.Step)
                 throw new BadRequest(
                     ApplicationCode.GameHandlerCode.TutorialStepInvalid,
                     $"User {command.UserID} cannot complete tutorial step {command.Step} while on {ownership.TutorialStep}");
+
+            if (command.Step == TutorialStep.DefeatEnemies
+                && ownership.TutorialStep == TutorialStep.DefeatEnemies
+                && tutorialService.HasCreatures(player.GetComponent<TransformInstance>()!.RoomSpatialID))
+                throw new BadRequest(
+                    ApplicationCode.GameHandlerCode.TutorialEnemiesRemaining,
+                    $"User {command.UserID} still has creatures left in the tutorial land");
 
             ownership.CompleteTutorialStep(command.Step);
             return Task.CompletedTask;
