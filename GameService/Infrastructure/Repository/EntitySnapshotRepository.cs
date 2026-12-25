@@ -1,4 +1,5 @@
 ﻿using Application.Interface.Repository;
+using Contract.Enum.EntityDomain;
 using Domain.Abstraction;
 using Domain.Snapshot.EntityDomain;
 using Domain.Snapshot.EntityDomain.Component;
@@ -44,6 +45,32 @@ namespace Infrastructure.Repository
                     Builders<OwnershipSnapshot>.Filter.Eq(c => c.UserID, userId)));
 
             return await collection.Find(filter).ToListAsync();
+        }
+
+        public async Task<IEnumerable<EntitySnapshot>> GetTopPlayersAsync(
+            string? playerDefinitionId,
+            TopPlayerType type,
+            int count)
+        {
+            // Only players carry an ownership
+            var filter = Builders<EntitySnapshot>.Filter.ElemMatch(
+                entity => entity.Components,
+                Builders<ComponentSnapshot>.Filter.OfType<OwnershipSnapshot>());
+            if (!string.IsNullOrEmpty(playerDefinitionId))
+                filter &= Builders<EntitySnapshot>.Filter.Eq(entity => entity.DefinitionID, playerDefinitionId);
+
+            // Each field exists on one component only. Level goes first because old documents have no Experience
+            var components = nameof(EntitySnapshot.Components);
+            var sort = Builders<EntitySnapshot>.Sort;
+            var ranking = type == TopPlayerType.Money
+                ? sort.Descending($"{components}.{nameof(EconomicSnapshot.CurrentMoney)}")
+                : sort.Descending($"{components}.{nameof(CharacteristicSnapshot.CurrentLevel)}")
+                    .Descending($"{components}.{nameof(CharacteristicSnapshot.Experience)}");
+
+            return await collection.Find(filter)
+                .Sort(ranking.Ascending(entity => entity.ID))
+                .Limit(count)
+                .ToListAsync();
         }
 
         public async Task DeleteMissingUnownedEntitiesInRoomAsync(

@@ -6,6 +6,7 @@ using Contract.DTO.Feature.Connection.Response;
 using Contract.DTO.Feature.Design.Command;
 using Contract.DTO.Feature.Design.Response;
 using Contract.DTO.Feature.Game.Command;
+using Contract.DTO.Feature.Game.Response;
 using Contract.Enum.EntityDomain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -216,6 +217,18 @@ namespace API.Controllers
 
             var result = await dispatcher.Send<FetchNotificationsCommand, List<NotificationDTO>>(
                 new FetchNotificationsCommand(userId)
+            );
+
+            return Ok(result);
+        }
+
+        [Authorize]
+        [HttpGet("top-players")]
+        public async Task<ActionResult<List<TopPlayerDTO>>> GetTopPlayers(
+            [FromQuery] TopPlayerQueryDTO dto)
+        {
+            var result = await dispatcher.Send<FetchTopPlayersCommand, List<TopPlayerDTO>>(
+                new FetchTopPlayersCommand(dto)
             );
 
             return Ok(result);

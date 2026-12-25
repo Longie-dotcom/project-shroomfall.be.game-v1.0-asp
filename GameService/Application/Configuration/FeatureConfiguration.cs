@@ -17,6 +17,7 @@ using Contract.DTO.Feature.Game.Command;
 using Contract.DTO.Abstraction;
 using Contract.DTO.Feature.Connection.Response;
 using Contract.DTO.Feature.Design.Response;
+using Contract.DTO.Feature.Game.Response;
 using Contract.DTO.Feature.Party.Response;
 using Contract.DTO.Runtime.MetaDomain;
 using Contract.DTO.Runtime.WorldDomain;
@@ -67,6 +68,7 @@ namespace Application.Configuration
             services.AddScoped<IHandler<EnterHubCommand, SaveGameDTO>, EnterHubHandler>();
             services.AddScoped<IHandler<FetchChatsCommand, List<ChatDTO>>, FetchChatsHandler>();
             services.AddScoped<IHandler<FetchNotificationsCommand, List<NotificationDTO>>, FetchNotificationsHandler>();
+            services.AddScoped<IHandler<FetchTopPlayersCommand, List<TopPlayerDTO>>, FetchTopPlayersHandler>();
             services.AddScoped<IHandler<GetPlayerOwnerCommand, string?>, GetPlayerOwnerHandler>();
             services.AddScoped<IHandler<MoveCommand>, MoveHandler>();
             services.AddScoped<IHandler<SellItemCommand>, SellItemHandler>();

@@ -11,6 +11,7 @@ using Domain.Runtime.EntityDomain;
 using Domain.Runtime.EntityDomain.Component;
 using Domain.Runtime.MetaDomain;
 using Domain.Runtime.WorldDomain.Spatial;
+using Domain.Snapshot.EntityDomain.Component;
 
 namespace Application.Mapper
 {
@@ -66,6 +67,7 @@ namespace Application.Mapper
 
             // Appearance Instance
             CreateMap<AppearanceInstance, AppearanceInstanceDTO>();
+            CreateMap<AppearanceSnapshot, AppearanceInstanceDTO>();
 
             // Collision Instance
             CreateMap<CollisionInstance, CollisionInstanceDTO>();
