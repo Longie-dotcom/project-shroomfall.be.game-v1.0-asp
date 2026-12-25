@@ -250,5 +250,22 @@ namespace GameUnitTests
             Assert.Equal("Live", entry.PlayerName);
             Assert.False(entry.IsNew);
         }
+
+        [Fact]
+        public async Task UTCID06_N_ColdSession_ReportsSavedLevel()
+        {
+            var snapshot = Cold("s1", DateTime.UtcNow, null, null);
+            snapshot.Components.Add(new CharacteristicSnapshot { CurrentLevel = 7, Experience = 7.5f });
+            Assert.Equal(7, Assert.Single(await Fetch(snapshot)).CurrentLevel);
+        }
+
+        [Fact]
+        public async Task UTCID07_N_LiveEntity_ReportsInMemoryLevel()
+        {
+            w.Player.AddComponent(new CharacteristicInstance(Guid.NewGuid(), 9.2f));
+            var snapshot = Cold("p1", DateTime.UtcNow, null, null);
+            snapshot.Components.Add(new CharacteristicSnapshot { CurrentLevel = 7 });
+            Assert.Equal(9, Assert.Single(await Fetch(snapshot)).CurrentLevel);
+        }
     }
 }

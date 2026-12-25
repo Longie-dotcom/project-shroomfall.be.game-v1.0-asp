@@ -1,5 +1,6 @@
 ﻿using Application.Interface.Cache;
 using Application.Service.WorldService.Creation;
+using Contract.DTO.Definition.MetaDomain;
 using Contract.DTO.Runtime.MetaDomain;
 using Contract.Enum.MetaDomain.Item;
 using Domain.Runtime.EntityDomain;
@@ -73,19 +74,12 @@ namespace Application.Service.MetaService
             if (itemDefinition == null)
                 return false;
 
-            // Randomly select an item quality.
-            var qualities = Enum.GetValues<ItemQuality>();
-            if (qualities.Length == 0)
-                return false;
-
-            var quality = qualities[Random.Shared.Next(qualities.Length)];
-
             // Initialize durability from the item definition.
             var item = new ItemInstance(
                 Guid.NewGuid().ToString(),
                 itemDefinition.Id,
                 selectedReward.Amount,
-                quality,
+                RollQuality(itemDefinition),
                 itemDefinition.MaxDurability);
 
             // Spawn the item at the player's current location.
@@ -99,6 +93,16 @@ namespace Application.Service.MetaService
 
             reward = item;
             return true;
+        }
+
+        public static ItemQuality RollQuality(
+            ItemDefinitionDTO itemDefinition)
+        {
+            if (!(itemDefinition.UpgradeConfig?.Steps.Count > 0))
+                return ItemQuality.Low;
+
+            var qualities = Enum.GetValues<ItemQuality>();
+            return qualities[Random.Shared.Next(qualities.Length)];
         }
         #endregion
     }

@@ -3,6 +3,7 @@ using Application.Feature.Connection.Command;
 using Application.Interface.Repository;
 using Application.Interface.Repository.Base;
 using Application.Service.WorldService;
+using Contract;
 using Contract.Common;
 using Contract.DTO.Feature.Connection.Response;
 using Contract.DTO.Runtime.EntityDomain.Component;
@@ -56,6 +57,7 @@ namespace Application.Feature.Connection.Handler
                         PlayerAppearance = MapAppearanceDTO(liveAppearance),
                         PlayerName = liveOwnership?.Name ?? string.Empty,
                         PlayerDefinitionID = liveEntity.DefinitionID,
+                        CurrentLevel = liveEntity.GetComponent<CharacteristicInstance>()?.CurrentLevel ?? Constraint.DEFAULT_CHARACTERISTIC_LEVEL,
                         CreatedAt = liveOwnership?.CreatedAt,
                         // Only stamped when written to the database, so this is the real last save
                         LastSavedAt = liveOwnership?.LastSavedAt,
@@ -75,6 +77,7 @@ namespace Application.Feature.Connection.Handler
                         PlayerAppearance = MapAppearanceDTO(coldAppearance),
                         PlayerName = coldOwnership?.Name ?? string.Empty,
                         PlayerDefinitionID = snapshot.DefinitionID,
+                        CurrentLevel = snapshot.GetComponent<CharacteristicSnapshot>()?.CurrentLevel ?? Constraint.DEFAULT_CHARACTERISTIC_LEVEL,
                         CreatedAt = coldOwnership?.CreatedAt,
                         LastSavedAt = coldOwnership?.LastSavedAt,
                         IsNew = IsNew(coldOwnership?.CreatedAt, coldOwnership?.LastLoadedAt),
