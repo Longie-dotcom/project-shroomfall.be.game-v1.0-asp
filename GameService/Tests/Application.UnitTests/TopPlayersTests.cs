@@ -15,6 +15,7 @@ using Domain.Abstraction;
 using Domain.DomainException;
 using Domain.Snapshot.EntityDomain;
 using Domain.Snapshot.EntityDomain.Component;
+using Infrastructure.Configuration;
 using Infrastructure.Persistence;
 using Infrastructure.Repository;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -85,6 +86,16 @@ namespace GameUnitTests
             Assert.Equal(7f, Assert.Single(await Fetch(null, TopPlayerType.Experience, 1)).Experience);
         }
 
+        [Fact]
+        public async Task PlayerWithoutAppearance_IsStillReturned()
+        {
+            var player = Witch(7.25f);
+            player.Components.RemoveAll(c => c is AppearanceSnapshot);
+            repo.Setup(r => r.GetTopPlayersAsync(null, TopPlayerType.Experience, 1)).ReturnsAsync(new[] { player });
+
+            Assert.Equal("Mira", Assert.Single(await Fetch(null, TopPlayerType.Experience, 1)).PlayerName);
+        }
+
         [Theory]
         [InlineData("witch", 0)]
         [InlineData("witch", Constraint.MAX_TOP_PLAYERS + 1)]
@@ -100,6 +111,9 @@ namespace GameUnitTests
     // Renders the query the repository sends, so no database is needed
     public class TopPlayersQueryTests
     {
+        // Same registration as the server: without it the type filter renders empty
+        static TopPlayersQueryTests() => PersistenceConfiguration.RegisterMongoTypes();
+
         private static async Task<(BsonDocument filter, BsonDocument sort, int? limit)> Query(string? classId, TopPlayerType type, int count)
         {
             FilterDefinition<EntitySnapshot>? filter = null;

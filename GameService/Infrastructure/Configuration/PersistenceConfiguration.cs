@@ -24,28 +24,7 @@ namespace Infrastructure.Configuration
         public static IServiceCollection AddPersistenceConfiguration(
             this IServiceCollection services)
         {
-            // MONGODB
-            BsonSerializer.RegisterSerializer(new EnumSerializer<EquipmentSlot>(BsonType.String));
-            BsonSerializer.RegisterSerializer(new EnumSerializer<AttributeType>(BsonType.String));
-
-            var snapshotTypes = typeof(ComponentSnapshot).Assembly
-                .GetTypes()
-                .Where(t => t != typeof(ComponentSnapshot) && !t.IsAbstract && typeof(ComponentSnapshot).IsAssignableFrom(t))
-                .ToList();
-
-            if (!BsonClassMap.IsClassMapRegistered(typeof(ComponentSnapshot)))
-            {
-                BsonClassMap.RegisterClassMap<ComponentSnapshot>(cm =>
-                {
-                    cm.AutoMap();
-                    cm.SetIsRootClass(true);
-
-                    foreach (var snapshotType in snapshotTypes)
-                    {
-                        cm.AddKnownType(snapshotType);
-                    }
-                });
-            }
+            RegisterMongoTypes();
 
             var mongoConnection = Environment.GetEnvironmentVariable("MONGO_CONNECTION_STRING");
             if (string.IsNullOrWhiteSpace(mongoConnection))
@@ -69,6 +48,32 @@ namespace Infrastructure.Configuration
             });
 
             return services;
+        }
+
+        public static void RegisterMongoTypes()
+        {
+            // MONGODB
+            BsonSerializer.RegisterSerializer(new EnumSerializer<EquipmentSlot>(BsonType.String));
+            BsonSerializer.RegisterSerializer(new EnumSerializer<AttributeType>(BsonType.String));
+
+            var snapshotTypes = typeof(ComponentSnapshot).Assembly
+                .GetTypes()
+                .Where(t => t != typeof(ComponentSnapshot) && !t.IsAbstract && typeof(ComponentSnapshot).IsAssignableFrom(t))
+                .ToList();
+
+            if (!BsonClassMap.IsClassMapRegistered(typeof(ComponentSnapshot)))
+            {
+                BsonClassMap.RegisterClassMap<ComponentSnapshot>(cm =>
+                {
+                    cm.AutoMap();
+                    cm.SetIsRootClass(true);
+
+                    foreach (var snapshotType in snapshotTypes)
+                    {
+                        cm.AddKnownType(snapshotType);
+                    }
+                });
+            }
         }
         #endregion
     }

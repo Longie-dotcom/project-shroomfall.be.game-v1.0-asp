@@ -67,7 +67,8 @@ namespace Application.Mapper
 
             // Appearance Instance
             CreateMap<AppearanceInstance, AppearanceInstanceDTO>();
-            CreateMap<AppearanceSnapshot, AppearanceInstanceDTO>();
+            CreateMap<AppearanceSnapshot, AppearanceInstanceDTO>()
+                .ForMember(dest => dest.DefinitionID, opt => opt.Ignore());
 
             // Collision Instance
             CreateMap<CollisionInstance, CollisionInstanceDTO>();
